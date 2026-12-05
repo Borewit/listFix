@@ -24,7 +24,7 @@ jobs:
           cache: gradle
       - name: Git describe
         id: gitDescribe
-        uses: proudust/gh-describe@v2
+        uses: proudust/gh-describe@v3
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
       - name: Build
@@ -68,7 +68,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v5
       - name: Git describe
         id: gitDescribe
-        uses: proudust/gh-describe@v2
+        uses: proudust/gh-describe@v3
       - name: Build
         id: gradle_build
         run: ./gradlew :build
