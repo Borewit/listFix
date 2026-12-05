@@ -13,24 +13,24 @@ jobs:
     permissions:
       checks: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # Fetch all history for all tags and branches
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: 17
           distribution: corretto
           cache: gradle
       - name: Git describe
         id: gitDescribe
-        uses: proudust/gh-describe@v1
+        uses: proudust/gh-describe@v2
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
       - name: Build
         run: ./gradlew :build
       - name: Test Report
-        uses: dorny/test-reporter@v1
+        uses: dorny/test-reporter@v3
         if: always()
         with:
           name: Gradle Tests
@@ -40,7 +40,7 @@ jobs:
       - name: Build fatJar
         run: ./gradlew :fatJar
       - name: Upload fatJar artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: fatJar-${{ steps.gitDescribe.outputs.describe }}
           path: build/libs/listFix-*-all.jar
@@ -52,23 +52,23 @@ jobs:
     permissions:
       checks: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         id: checkout
         with:
           fetch-depth: 0 # Fetch all history for all tags and branches
       - name: Set up JDK 17
         id: jdk
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: 17
           distribution: corretto
           cache: gradle
       - name: Setup Gradle
         id: gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
       - name: Git describe
         id: gitDescribe
-        uses: proudust/gh-describe@v1
+        uses: proudust/gh-describe@v2
       - name: Build
         id: gradle_build
         run: ./gradlew :build
@@ -77,13 +77,13 @@ jobs:
         run: ./gradlew :windowsPortableFolder
       - name: Upload Windows exe installer
         id: upload_artifact_installer
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: listFix-windows-installer-exe-${{ steps.gitDescribe.outputs.describe }}
           path: build/jpackage/listFix-*.exe
       - name: Upload Windows binaries
         id: upload_artifact_binaries
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: listFix-windows-binaries-${{ steps.gitDescribe.outputs.describe }}
           path: build/distributions/portable
@@ -104,13 +104,13 @@ jobs:
       # Only works on action triggered by pull_request
       - name: "Add Comment to PR"
         id: pr_comment
-        uses: thollander/actions-comment-pull-request@v2
+        uses: thollander/actions-comment-pull-request@v3
         if: success() && (steps.findPr.outputs.number > 0)
         with:
-          pr_number: ${{ steps.findPr.outputs.number }}
+          pr-number: ${{ steps.findPr.outputs.number }}
           message: |
             PR #${{ steps.findPr.outputs.number }} building commit ${{github.sha}}:
             [listFix() **${{ needs.ubuntuBuild.outputs.version }}**](https://github.com/Borewit/listFix/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}#artifacts)
             in run ${{ github.run_id }}/${{ github.run_attempt }}.
           mode: recreate
-          create_if_not_exists: true
+          create-if-not-exists: true
