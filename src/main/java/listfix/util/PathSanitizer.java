@@ -40,9 +40,19 @@ public class PathSanitizer
     return sanitizedPath.toString();
   }
 
-  private static String sanitizeWindowsPath(String input)
+  /**
+   * Sanitizes a single segment of a Windows path.
+   */
+  static String sanitizeWindowsPath(String input)
   {
     String sanitized = input.replaceAll("[\\\\/:*?\"<>|]", "_");
+
+    // A path segment cannot end with a space on Windows, the Windows API strips those as well
+    String trimmed = sanitized.replaceAll(" +$", "");
+    if (!trimmed.equals(sanitized))
+    {
+      sanitized = trimmed.isEmpty() ? "_" : trimmed;
+    }
 
     if (sanitized.matches("(?i)^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\\..*)?$")) {
       sanitized = "_" + sanitized;
