@@ -61,8 +61,7 @@ gradlew jpackage
 
 ### Build Windows installer
 
-Requires to be build with [OpenJDK JDK 15 Project](https://jdk.java.net/java-se-ri/15).
-It may work with other, but the executable did not work building with [Amazon Corretto 17](https://docs.aws.amazon.com/corretto/latest/corretto-17-ug/downloads-list.html).
+Requires JDK 17 or later to build.
 
 You must install [Inno Setup (iscc)](https://jrsoftware.org/isinfo.php) to generate an EXE installer and
 [WIX Toolset (candle and light)](https://wixtoolset.org/) to generate an MSI file.

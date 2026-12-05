@@ -182,7 +182,7 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
     _uiTable.setFillerColumnWidth(_uiScrollPane);
   }
 
-  private static class ButtonRenderer implements TableCellRenderer
+  private static final class ButtonRenderer implements TableCellRenderer
   {
     private final JButton button = new JButton();
 
@@ -266,7 +266,7 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
     }
   }
 
-  private class MatchTableModel extends AbstractTableModel
+  private final class MatchTableModel extends AbstractTableModel
   {
     @Override
     public int getRowCount()
@@ -369,7 +369,7 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
       return combo;
     }
 
-    private class MyComboBoxRenderer extends BasicComboBoxRenderer
+    private final class MyComboBoxRenderer extends BasicComboBoxRenderer
     {
       @Override
       public Component getListCellRendererComponent(JList list, Object value, int index, boolean isSelected, boolean cellHasFocus)
@@ -389,7 +389,7 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
     }
   }
 
-  private static class MatchComboBoxModel extends DefaultComboBoxModel<PotentialPlaylistEntryMatch>
+  private static final class MatchComboBoxModel extends DefaultComboBoxModel<PotentialPlaylistEntryMatch>
   {
 
     private BatchMatchItem batchMatchItem;
