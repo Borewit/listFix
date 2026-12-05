@@ -7,6 +7,7 @@ import listfix.io.FileUtils;
 import listfix.io.IPlaylistOptions;
 import listfix.io.playlists.LizzyPlaylistUtil;
 import listfix.model.BatchMatchItem;
+import listfix.util.WorkerPool;
 import listfix.io.progress.ObservableInputStream;
 import listfix.io.progress.ObservableOutputStream;
 import listfix.view.support.IPlaylistModifiedListener;
@@ -30,6 +31,8 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.*;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 public class Playlist
@@ -599,8 +602,8 @@ public class Playlist
 
     final long start = System.currentTimeMillis();
 
-    List<PlaylistEntry> fixed = _entries.parallelStream().filter(entry -> {
-      if (observer.getCancelled())
+    final Predicate<PlaylistEntry> repairEntry = entry -> {
+      if (progress.getCancelled())
       {
         _logger.info(markerPlaylistRepair, "Observer cancelled, quit repair");
         return false;
@@ -619,7 +622,6 @@ public class Playlist
           _logger.debug(markerPlaylistRepair, "Found " + fileEntry.getTrackPath());
           if (filePlaylistEntry.updatePathToMediaLibraryIfFoundOutside(mediaLibrary, caseInsensitiveExactMatching, relativePaths))
           {
-            this.refreshStatus();
             return true;
           }
         }
@@ -630,13 +632,38 @@ public class Playlist
           if (entry.isFound())
           {
             _logger.debug(markerPlaylistRepair, "Found & repaired file entry " + fileEntry.getTrackPath());
-            this.refreshStatus();
             return true;
           }
         }
       }
       return false;
-    }).collect(Collectors.toList());
+    };
+
+    // A failing entry must not abort the stream, otherwise other entries could still be in progress when this method returns.
+    // The remaining entries are still repaired, and the first failure is thrown afterwards.
+    final AtomicReference<RuntimeException> failure = new AtomicReference<>();
+    List<PlaylistEntry> fixed = WorkerPool.invoke(() -> _entries.parallelStream().filter(entry -> {
+      try
+      {
+        return repairEntry.test(entry);
+      }
+      catch (RuntimeException exception)
+      {
+        failure.compareAndSet(null, exception);
+        return false;
+      }
+    }).collect(Collectors.toList()));
+
+    // Refresh the status once, on the calling thread, instead of from the worker threads for each repaired entry
+    if (!fixed.isEmpty())
+    {
+      this.refreshStatus();
+    }
+
+    if (failure.get() != null)
+    {
+      throw failure.get();
+    }
 
     long timeElapsed = System.currentTimeMillis() - start;
     _logger.info("Repaired playlist in " + timeElapsed + " ms.");
@@ -711,7 +738,7 @@ public class Playlist
     progress.setTotal(entries.size());
 
     // Collect the result of the stream, the worker threads must not write to a shared list
-    final List<BatchMatchItem> needToBeFixed = entries.parallelStream().map(entry -> {
+    final List<BatchMatchItem> needToBeFixed = WorkerPool.invoke(() -> entries.parallelStream().map(entry -> {
       if (progress.getCancelled()) return null;
       BatchMatchItem item = null;
       if (!entry.isURL() && !entry.isFound())
@@ -724,7 +751,7 @@ public class Playlist
       }
       progress.stepCompleted();
       return item;
-    }).filter(Objects::nonNull).collect(Collectors.toList());
+    }).filter(Objects::nonNull).collect(Collectors.toList()));
 
     long timeElapsed = System.currentTimeMillis() - start;
     _logger.info("Resolved closest matches in " + timeElapsed + " ms.");
