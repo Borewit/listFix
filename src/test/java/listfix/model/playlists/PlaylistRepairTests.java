@@ -32,7 +32,7 @@ public class PlaylistRepairTests
   /**
    * Records the threads which report to the progress observer.
    */
-  private static class ThreadRecorder implements IProgressObserver<String>
+  private static final class ThreadRecorder implements IProgressObserver<String>
   {
     final Set<String> threadNames = ConcurrentHashMap.newKeySet();
 
