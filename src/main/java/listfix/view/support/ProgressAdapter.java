@@ -1,5 +1,9 @@
 package listfix.view.support;
 
+/**
+ * Translates completed steps into a percentage for a progress observer.
+ * Thread-safe, steps may be reported from multiple worker threads.
+ */
 public class ProgressAdapter<T>
 {
   private final IProgressObserver<T> observer;
@@ -36,35 +40,35 @@ public class ProgressAdapter<T>
     this.observer = observer;
   }
 
-  public long getCompleted()
+  public synchronized long getCompleted()
   {
     return this.completed;
   }
 
-  public void setCompleted(long completed)
+  public synchronized void setCompleted(long completed)
   {
     this.completed = completed;
     refreshPercentComplete();
   }
 
-  public void stepCompleted()
+  public synchronized void stepCompleted()
   {
     this.completed += 1;
     refreshPercentComplete();
   }
 
-  public void stepCompleted(long done)
+  public synchronized void stepCompleted(long done)
   {
     this.completed += done;
     refreshPercentComplete();
   }
 
-  public long getTotal()
+  public synchronized long getTotal()
   {
     return _total;
   }
 
-  public void setTotal(long total)
+  public synchronized void setTotal(long total)
   {
     boolean report = isValid() && percentComplete != 0 && total != 0;
     this._total = total;
@@ -106,7 +110,7 @@ public class ProgressAdapter<T>
 //    return this.observer;
 //  }
 
-  public int getPercentComplete()
+  public synchronized int getPercentComplete()
   {
     return this.percentComplete;
   }

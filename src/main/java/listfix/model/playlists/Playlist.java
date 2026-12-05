@@ -710,20 +710,21 @@ public class Playlist
     final ProgressAdapter<String> progress = ProgressAdapter.make(observer);
     progress.setTotal(entries.size());
 
-    final List<BatchMatchItem> needToBeFixed = new ArrayList<>();
-
-    entries.parallelStream().forEach(entry -> {
-      if (observer.getCancelled()) return;
+    // Collect the result of the stream, the worker threads must not write to a shared list
+    final List<BatchMatchItem> needToBeFixed = entries.parallelStream().map(entry -> {
+      if (progress.getCancelled()) return null;
+      BatchMatchItem item = null;
       if (!entry.isURL() && !entry.isFound())
       {
         List<PotentialPlaylistEntryMatch> matches = entry.findClosestMatches(libraryFiles, null, this.playListOptions);
         if (!matches.isEmpty())
         {
-          needToBeFixed.add(new BatchMatchItem(entry, matches));
+          item = new BatchMatchItem(entry, matches);
         }
       }
       progress.stepCompleted();
-    });
+      return item;
+    }).filter(Objects::nonNull).collect(Collectors.toList());
 
     long timeElapsed = System.currentTimeMillis() - start;
     _logger.info("Resolved closest matches in " + timeElapsed + " ms.");
