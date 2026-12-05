@@ -33,7 +33,7 @@ plugins {
     id 'me.qoomon.git-versioning' version '7.0.0'
 
     id 'org.beryx.jlink' version '4.2.0'
-    id 'org.gradlex.extra-java-module-info' version '1.13'
+    id 'org.gradlex.extra-java-module-info' version '1.14.2'
 }
 
 apply plugin: 'com.gitlab.svg2ico'
