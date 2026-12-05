@@ -15,7 +15,18 @@ import java.util.stream.Stream;
 
 public class FileUtils
 {
-  public static final Set<String> mediaExtensions = Stream.of("mp3", "wma", "flac", "ogg", "wav", "midi", "cda", "mpg", "mpeg", "m2v", "avi", "m4v", "flv", "mid", "mp2", "mp1", "aac", "asx", "m4a", "mp4", "m4v", "nsv", "aiff", "au", "wmv", "asf", "mpc")
+  /**
+   * Lower case file extensions of the files which are recognised as media files.
+   */
+  public static final Set<String> mediaExtensions = Stream.of(
+      // Lossy audio
+      "mp3", "mp2", "mp1", "aac", "m4a", "m4b", "ogg", "oga", "opus", "spx", "wma", "mpc", "weba",
+      // Lossless audio
+      "flac", "wav", "aiff", "aif", "au", "wv", "ape", "tta", "dsf", "dff", "cda",
+      // MIDI
+      "mid", "midi",
+      // Video and containers
+      "mpg", "mpeg", "m2v", "avi", "mp4", "m4v", "flv", "nsv", "wmv", "asf", "asx", "mka", "webm")
     .collect(Collectors.toCollection(HashSet::new));
 
   public static File findDeepestPathToExist(File file)

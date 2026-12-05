@@ -3,6 +3,8 @@ package listfix.io;
 import listfix.util.OperatingSystem;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.File;
 import java.io.IOException;
@@ -32,6 +34,25 @@ public class FileUtilsTests
     assertTrue(FileUtils.isMediaFile("audio.mP3"), "audio.mP3");
     assertFalse(FileUtils.isMediaFile("notepad.exe"), "notepad.exe");
     assertFalse(FileUtils.isMediaFile("audio"), "audio");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {
+    "mp3", "wma", "flac", "ogg", "wav", "midi", "cda", "mpg", "mpeg", "m2v", "avi", "m4v", "flv", "mid", "mp2", "mp1",
+    "aac", "asx", "m4a", "mp4", "nsv", "aiff", "au", "wmv", "asf", "mpc",
+    "opus", "wv", "ape", "oga", "mka", "weba", "webm", "dsf", "dff", "aif", "m4b", "tta", "spx"
+  })
+  public void recognisesMediaExtension(String extension)
+  {
+    assertTrue(FileUtils.isMediaFile("track." + extension), extension);
+    assertTrue(FileUtils.isMediaFile("track." + extension.toUpperCase()), extension.toUpperCase());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"jpg", "png", "txt", "cue", "log", "nfo", "m3u", "m3u8", "pls", "exe"})
+  public void rejectsOtherExtension(String extension)
+  {
+    assertFalse(FileUtils.isMediaFile("file." + extension), extension);
   }
 
   @Test
