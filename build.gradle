@@ -172,7 +172,6 @@ jlink {
     launcher{
         name = jpackageName
         noConsole = true
-        jvmArgs = ['-Dlog4j.configurationFile=./log4j2.xml']
     }
     forceMerge 'jackson', 'log4j', 'log4j-core', 'slf4j', 'com.jcabi.log'
 
@@ -207,7 +206,8 @@ jlink {
     mergedModule {
         additive = true
         uses "org.apache.logging.log4j.spi.Provider"
-        uses "org.apache.logging.log4j.core.util.WatchEventService"
+        uses "org.apache.logging.log4j.util.PropertySource"
+        uses "org.apache.logging.log4j.message.ThreadDumpMessage.ThreadInfoFactory"
         uses "org.apache.logging.log4j.core.util.ContextDataProvider"
     }
 }
