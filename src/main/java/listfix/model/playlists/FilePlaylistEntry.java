@@ -5,7 +5,6 @@ import io.github.borewit.lizzy.playlist.Media;
 import listfix.config.IMediaLibrary;
 import listfix.io.FileUtils;
 import listfix.model.enums.PlaylistEntryStatus;
-import listfix.util.ArrayFunctions;
 import listfix.util.OperatingSystem;
 import listfix.util.PathSanitizer;
 
@@ -116,9 +115,7 @@ public class FilePlaylistEntry extends PlaylistEntry
 
   private boolean skipExistsCheck()
   {
-    String[] emptyPaths = new String[NonExistentDirectories.size()];
-    NonExistentDirectories.toArray(emptyPaths);
-    return isFound() || ArrayFunctions.containsStringPrefixingAnotherString(emptyPaths, this.getTrackFolder(), false);
+    return isFound() || FileUtils.isInAnyDirectory(this.getTrackFolder(), NonExistentDirectories, false);
   }
 
 
@@ -155,7 +152,7 @@ public class FilePlaylistEntry extends PlaylistEntry
 
   public boolean updatePathToMediaLibraryIfFoundOutside(IMediaLibrary dirLists, boolean caseInsensitiveExactMatching, boolean useRelativePath)
   {
-    if (_status == PlaylistEntryStatus.Found && !ArrayFunctions.containsStringPrefixingAnotherString(dirLists.getMediaDirectories(), this.getTrackFolder(), FilePlaylistEntry.isWindows))
+    if (_status == PlaylistEntryStatus.Found && !FileUtils.isInAnyDirectory(this.getTrackFolder(), dirLists.getMediaDirectories(), FilePlaylistEntry.isWindows))
     {
       return findNewLocationFromFileList(dirLists.getNestedMediaFiles(), caseInsensitiveExactMatching, useRelativePath);
     }

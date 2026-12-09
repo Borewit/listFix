@@ -17,7 +17,6 @@ import listfix.model.playlists.PlaylistProviderNotFoundException;
 import listfix.swing.IDocumentChangeListener;
 import listfix.swing.JDocumentTabbedPane;
 import listfix.swing.JPlaylistComponent;
-import listfix.util.ArrayFunctions;
 import listfix.util.ExStack;
 import listfix.util.FileTypeSearch;
 import listfix.view.controls.JTransparentTextArea;
@@ -1714,7 +1713,7 @@ public final class GUIScreen extends JFrame implements IListFixGui
     final String dir = mediaDir.getPath();
 
     // first let's see if this is a subdirectory of any of the media directories already in the list, and error out if so...
-    if (ArrayFunctions.containsStringPrefixingAnotherString(_listFixController.getMediaLibrary().getMediaDirectories(), dir, !ListFixController.FILE_SYSTEM_IS_CASE_SENSITIVE))
+    if (FileUtils.isInAnyDirectory(dir, _listFixController.getMediaLibrary().getMediaDirectories(), !ListFixController.FILE_SYSTEM_IS_CASE_SENSITIVE))
     {
       JOptionPane.showMessageDialog(this, new JTransparentTextArea("The directory you attempted to add is a subdirectory of one already in your media library, no change was made."),
         "Notification", JOptionPane.INFORMATION_MESSAGE);
@@ -1726,7 +1725,7 @@ public final class GUIScreen extends JFrame implements IListFixGui
       int removedFolders = 0;
       for (String dirToCheck : new ArrayList<>(_listFixController.getMediaLibrary().getMediaDirectories()))
       {
-        if (dirToCheck.startsWith(dir))
+        if (FileUtils.isInDirectory(dirToCheck, dir, !ListFixController.FILE_SYSTEM_IS_CASE_SENSITIVE))
         {
           // Only showing the message the first time we find this condition...
           removeMediaDir(dirToCheck);
