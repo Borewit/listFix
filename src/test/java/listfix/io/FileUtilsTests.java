@@ -4,12 +4,14 @@ import listfix.util.OperatingSystem;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -76,5 +78,53 @@ public class FileUtilsTests
       assertEquals(trackPath, result, "getRelativePath() should preserve absolute path of there is no common root");
     }
     // ToDo: check this can be ported to Unix as well
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "C:\\Music, C:\\Music",
+    "C:\\Music\\Album, C:\\Music",
+    "C:\\Music\\Album\\track.mp3, C:\\Music",
+    "C:\\Music\\track.mp3, C:\\Music\\",
+    "C:\\Music\\track.mp3, C:\\",
+    "C:\\Music/Album/track.mp3, C:\\Music",
+    "\\\\server\\share\\track.mp3, \\\\server\\share",
+    "/home/user/Music/track.mp3, /home/user/Music",
+    "/home/user/Music/track.mp3, /",
+  })
+  public void isInDirectory(String path, String directory)
+  {
+    assertTrue(FileUtils.isInDirectory(path, directory, false));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "C:\\Music2, C:\\Music",
+    "C:\\Music2\\track.mp3, C:\\Music",
+    "C:\\Music.old\\track.mp3, C:\\Music",
+    "C:\\Music, C:\\Music\\Album",
+    "D:\\Music\\track.mp3, C:\\Music",
+    "\\\\server\\share2\\track.mp3, \\\\server\\share",
+    "/home/user/Music2/track.mp3, /home/user/Music",
+    "c:\\music\\track.mp3, C:\\Music",
+  })
+  public void isNotInDirectory(String path, String directory)
+  {
+    assertFalse(FileUtils.isInDirectory(path, directory, false));
+  }
+
+  @Test
+  public void isInDirectoryIgnoringCase()
+  {
+    assertTrue(FileUtils.isInDirectory("c:\\music\\track.mp3", "C:\\Music", true));
+    assertFalse(FileUtils.isInDirectory("c:\\music2\\track.mp3", "C:\\Music", true));
+  }
+
+  @Test
+  public void isInAnyDirectory()
+  {
+    List<String> directories = List.of("C:\\Music", "D:\\Audio");
+    assertTrue(FileUtils.isInAnyDirectory("D:\\Audio\\track.mp3", directories, false));
+    assertFalse(FileUtils.isInAnyDirectory("D:\\Audiobooks\\track.mp3", directories, false));
   }
 }

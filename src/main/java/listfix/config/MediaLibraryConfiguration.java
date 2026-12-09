@@ -2,6 +2,7 @@ package listfix.config;
 
 import listfix.controller.tasks.WriteMediaLibraryIniTask;
 import listfix.exceptions.MediaDirNotFoundException;
+import listfix.io.FileUtils;
 import listfix.io.UNCFile;
 import listfix.json.JsonMediaLibrary;
 
@@ -52,10 +53,9 @@ public class MediaLibraryConfiguration extends JsonConfigFile<JsonMediaLibrary>
       }
       else
       {
-        // Remove folders starting with dir
-        this.jsonPojo.getNestedDirectories().removeIf(mediaLibDir -> mediaLibDir.startsWith(dir));
-        // Remove files starting with dir
-        this.jsonPojo.getNestedMediaFiles().removeIf(mediaLibDir -> mediaLibDir.startsWith(dir));
+        // Remove the folders and files located in dir, a sibling like "Music2" is not located in "Music"
+        this.jsonPojo.getNestedDirectories().removeIf(mediaLibDir -> FileUtils.isInDirectory(mediaLibDir, dir, false));
+        this.jsonPojo.getNestedMediaFiles().removeIf(mediaLibFile -> FileUtils.isInDirectory(mediaLibFile, dir, false));
       }
       this.writeOnBackground();
     }

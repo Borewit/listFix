@@ -1,7 +1,10 @@
 package listfix.config;
 
+import listfix.exceptions.MediaDirNotFoundException;
+import listfix.json.JsonMediaLibrary;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -30,5 +33,29 @@ public class MediaLibraryConfigurationTests
       () -> assertEquals("\\\\DiskStation\\music\\Album\\track03.mp3", files[2])
       // () -> assertEquals( "\\\\DiskStation\\music\\Album\\track04.mp3", files[3])
     );
+  }
+
+  @Test
+  public void removeMediaDirKeepsSiblingWithTheSameNamePrefix() throws MediaDirNotFoundException
+  {
+    // Keep the configuration in memory, to avoid touching the user's media library on disk
+    MediaLibraryConfiguration configuration = new MediaLibraryConfiguration()
+    {
+      @Override
+      public void write()
+      {
+      }
+    };
+    configuration.initPojo();
+    JsonMediaLibrary library = configuration.getConfig();
+    library.getMediaDirectories().addAll(List.of("C:\\Music", "C:\\Music2"));
+    library.getNestedDirectories().addAll(List.of("C:\\Music", "C:\\Music\\Album", "C:\\Music2", "C:\\Music2\\Album"));
+    library.getNestedMediaFiles().addAll(List.of("C:\\Music\\Album\\track.mp3", "C:\\Music2\\Album\\track.mp3"));
+
+    configuration.removeMediaDir("C:\\Music");
+
+    assertEquals(Set.of("C:\\Music2"), library.getMediaDirectories());
+    assertEquals(Set.of("C:\\Music2", "C:\\Music2\\Album"), library.getNestedDirectories());
+    assertEquals(Set.of("C:\\Music2\\Album\\track.mp3"), library.getNestedMediaFiles());
   }
 }
