@@ -2,21 +2,13 @@ package listfix.model.playlists;
 
 import io.github.borewit.lizzy.content.Content;
 import io.github.borewit.lizzy.playlist.Media;
-import listfix.comparators.MatchedPlaylistEntryComparator;
-import listfix.io.IPlaylistOptions;
 import listfix.model.enums.PlaylistEntryStatus;
-import listfix.util.FileNameTokenizer;
-import listfix.view.support.IProgressObserver;
-import listfix.view.support.ProgressAdapter;
 
-import java.io.File;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
-import java.util.regex.Pattern;
 
 public abstract class PlaylistEntry implements Cloneable
 {
@@ -36,8 +28,6 @@ public abstract class PlaylistEntry implements Cloneable
   protected final Playlist playlist;
   protected final Media media;
 
-  private static final Pattern APOS_PATTERN = Pattern.compile("'");
-  private static final Pattern CAMEL_CASE_PATTERN = Pattern.compile("(([a-z])([A-Z]))");
 
   /**
    * Returns the _status.
@@ -101,53 +91,15 @@ public abstract class PlaylistEntry implements Cloneable
 
   public abstract boolean isRelative();
 
-  private final MatchedPlaylistEntryComparator matchedPlaylistEntryComparator = new MatchedPlaylistEntryComparator();
-
-  public List<PotentialPlaylistEntryMatch> findClosestMatches(Collection<String> mediaFiles, IProgressObserver<String> observer, IPlaylistOptions playListOptions)
+  /**
+   * Finds the media files with a file name similar to the file name of this entry.
+   *
+   * @param index Index of the media library to search in
+   * @return The best matches, ordered by descending score
+   */
+  public List<PotentialPlaylistEntryMatch> findClosestMatches(ClosestMatchIndex index)
   {
-    List<PotentialPlaylistEntryMatch> matches = new ArrayList<>();
-    ProgressAdapter<String> progress = new ProgressAdapter<>(observer);
-    progress.setTotal(mediaFiles.size());
-
-    // Remove apostrophes and addAt spaces between lowercase and capital letters so we can tokenize by camel case.
-    String entryName = CAMEL_CASE_PATTERN.matcher(APOS_PATTERN.matcher(getTrackFileName()).replaceAll("")).replaceAll("$2 $3").toLowerCase();
-    File mediaFile;
-    int score;
-    for (String mediaFilePath : mediaFiles)
-    {
-      if (observer == null || !observer.getCancelled())
-      {
-        progress.stepCompleted();
-
-        mediaFile = new File(mediaFilePath);
-
-        // Remove apostrophes and addAt spaces between lowercase and capital letters so we can tokenize by camel case.
-        score = new FileNameTokenizer(playListOptions).score(entryName, CAMEL_CASE_PATTERN.matcher(APOS_PATTERN.matcher(mediaFile.getName()).replaceAll("")).replaceAll("$2 $3").toLowerCase());
-        if (score > 0)
-        {
-          // Only keep the top X highest-rated matches (default is 20), anything more than that has a good chance of using too much memory
-          // on systems w/ huge media libraries, too little RAM, or when fixing excessively large playlists (the things you have to worry
-          // about when people run your software on ancient PCs in Africa =])
-          if (matches.size() < playListOptions.getMaxClosestResults())
-          {
-            matches.add(new PotentialPlaylistEntryMatch(mediaFile.toPath(), score));
-          }
-          else
-          {
-            if (matches.get(playListOptions.getMaxClosestResults() - 1).getScore() < score)
-            {
-              matches.set(playListOptions.getMaxClosestResults() - 1, new PotentialPlaylistEntryMatch(mediaFile.toPath(), score));
-            }
-          }
-          matches.sort(matchedPlaylistEntryComparator);
-        }
-      }
-      else
-      {
-        return null;
-      }
-    }
-    return matches;
+    return index.findClosestMatches(getTrackFileName());
   }
 
   @Override

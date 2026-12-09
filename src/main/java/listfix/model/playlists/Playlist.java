@@ -602,6 +602,9 @@ public class Playlist
 
     final long start = System.currentTimeMillis();
 
+    // Index the media library once, instead of searching through it for each entry
+    final MediaFileIndex index = new MediaFileIndex(mediaLibrary.getNestedMediaFiles());
+
     final Predicate<PlaylistEntry> repairEntry = entry -> {
       if (progress.getCancelled())
       {
@@ -620,7 +623,7 @@ public class Playlist
         if (filePlaylistEntry.isFound())
         {
           _logger.debug(markerPlaylistRepair, "Found " + fileEntry.getTrackPath());
-          if (filePlaylistEntry.updatePathToMediaLibraryIfFoundOutside(mediaLibrary, caseInsensitiveExactMatching, relativePaths))
+          if (filePlaylistEntry.updatePathToMediaLibraryIfFoundOutside(mediaLibrary, index, caseInsensitiveExactMatching, relativePaths))
           {
             return true;
           }
@@ -628,7 +631,7 @@ public class Playlist
         else
         {
           _logger.debug(markerPlaylistRepair, "Search " + fileEntry.getStatus() + " file entry " + fileEntry.getTrackPath());
-          filePlaylistEntry.findNewLocationFromFileList(mediaLibrary.getNestedMediaFiles(), caseInsensitiveExactMatching, relativePaths);
+          filePlaylistEntry.findNewLocation(index, caseInsensitiveExactMatching, relativePaths);
           if (entry.isFound())
           {
             _logger.debug(markerPlaylistRepair, "Found & repaired file entry " + fileEntry.getTrackPath());
@@ -676,16 +679,17 @@ public class Playlist
    */
   public void batchRepair(IMediaLibrary dirLists, IProgressObserver<String> observer)
   {
-    this.batchRepair(dirLists.getNestedMediaFiles(), dirLists, observer);
+    this.batchRepair(new MediaFileIndex(dirLists.getNestedMediaFiles()), dirLists, observer);
   }
 
   /**
    * Similar to repair, but doesn't return repaired row information
    *
-   * @param fileList Media library used for repair
+   * @param index    Index of the media files in the media library
+   * @param dirLists Media library used for repair
    * @param observer Progress observer
    */
-  public void batchRepair(Collection<String> fileList, IMediaLibrary dirLists, IProgressObserver<String> observer)
+  public void batchRepair(MediaFileIndex index, IMediaLibrary dirLists, IProgressObserver<String> observer)
   {
     ProgressAdapter<String> progress = ProgressAdapter.make(observer);
     progress.setTotal(_entries.size());
@@ -702,14 +706,14 @@ public class Playlist
         FilePlaylistEntry filePlaylistEntry = (FilePlaylistEntry) entry;
         if (filePlaylistEntry.isFound())
         {
-          if (filePlaylistEntry.updatePathToMediaLibraryIfFoundOutside(dirLists, caseInsensitive, relativePaths))
+          if (filePlaylistEntry.updatePathToMediaLibraryIfFoundOutside(dirLists, index, caseInsensitive, relativePaths))
           {
             isModified = true;
           }
         }
         else
         {
-          filePlaylistEntry.findNewLocationFromFileList(fileList, caseInsensitive, relativePaths);
+          filePlaylistEntry.findNewLocation(index, caseInsensitive, relativePaths);
           if (!isModified && entry.isFound())
           {
             isModified = true;
@@ -732,6 +736,19 @@ public class Playlist
 
   public List<BatchMatchItem> findClosestMatches(List<PlaylistEntry> entries, Collection<String> libraryFiles, IProgressObserver<String> observer)
   {
+    return findClosestMatches(entries, new ClosestMatchIndex(libraryFiles, this.playListOptions), observer);
+  }
+
+  /**
+   * @param index Index of the media library, to share between the playlists of a batch
+   */
+  public List<BatchMatchItem> findClosestMatches(ClosestMatchIndex index, IProgressObserver<String> observer)
+  {
+    return findClosestMatches(this._entries, index, observer);
+  }
+
+  private List<BatchMatchItem> findClosestMatches(List<PlaylistEntry> entries, ClosestMatchIndex index, IProgressObserver<String> observer)
+  {
     final long start = System.currentTimeMillis();
 
     final ProgressAdapter<String> progress = ProgressAdapter.make(observer);
@@ -743,7 +760,7 @@ public class Playlist
       BatchMatchItem item = null;
       if (!entry.isURL() && !entry.isFound())
       {
-        List<PotentialPlaylistEntryMatch> matches = entry.findClosestMatches(libraryFiles, null, this.playListOptions);
+        List<PotentialPlaylistEntryMatch> matches = entry.findClosestMatches(index);
         if (!matches.isEmpty())
         {
           item = new BatchMatchItem(entry, matches);
