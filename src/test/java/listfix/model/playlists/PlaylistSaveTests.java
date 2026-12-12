@@ -24,9 +24,9 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 public class PlaylistSaveTests
 {
   private static final Charset WINDOWS_1252 = Charset.forName("windows-1252");
-  private static final String BOM = "﻿";
-  private static final String JAPANESE = "日本.mp3";
-  private static final String ACCENTED = "café.mp3";
+  private static final String BOM = "\ufeff";
+  private static final String JAPANESE = "\u65e5\u672c.mp3";
+  private static final String ACCENTED = "caf\u00e9.mp3";
 
   @TempDir
   Path tempDir;
