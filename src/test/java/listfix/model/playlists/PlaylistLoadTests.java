@@ -3,6 +3,8 @@ package listfix.model.playlists;
 import listfix.util.OperatingSystem;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -51,5 +53,27 @@ public class PlaylistLoadTests
       FilePlaylistEntry entry = (FilePlaylistEntry) playlist.getEntries().get(0);
       assertEquals("Uzngham -", entry.getTrackPath().getParent().getFileName().toString());
     }
+  }
+
+  /**
+   * A parallel block is not a sequence, its tracks shall not be lost when loading and saving the playlist.
+   */
+  @ParameterizedTest
+  @ValueSource(strings = {"parallel.smil", "parallel.wpl"})
+  public void keepsTracksOfParallelBlock(String name) throws IOException
+  {
+    List<String> expected = List.of("a.mp3", "b.mp3", "c.mp3", "d.mp3", "e.mp3");
+
+    Playlist playlist = loadPlaylistFixture(name);
+    assertEquals(expected, trackFileNames(playlist));
+
+    playlist.save(playlist.getType(), null);
+    Playlist saved = Playlist.load(playlist.getPath(), null, PlaylistClosestMatchTests.playlistOptions);
+    assertEquals(expected, trackFileNames(saved));
+  }
+
+  private static List<String> trackFileNames(Playlist playlist)
+  {
+    return playlist.getEntries().stream().map(PlaylistEntry::getTrackFileName).collect(Collectors.toList());
   }
 }

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<smil xmlns="http://www.w3.org/2001/SMIL20/Language">
+  <head/>
+  <body>
+    <seq>
+      <audio src="a.mp3"/>
+      <par>
+        <audio src="b.mp3"/>
+        <seq>
+          <audio src="c.mp3"/>
+          <audio src="d.mp3"/>
+        </seq>
+      </par>
+      <audio src="e.mp3"/>
+    </seq>
+  </body>
+</smil>
