@@ -12,7 +12,6 @@ import listfix.util.PathSanitizer;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Collection;
 
 public class FilePlaylistEntry extends PlaylistEntry
 {
@@ -122,23 +121,16 @@ public class FilePlaylistEntry extends PlaylistEntry
   }
 
 
-  public boolean findNewLocationFromFileList(Collection<String> fileList, boolean caseInsensitiveExactMatching, boolean useRelativePath)
+  /**
+   * Searches the media library for a file with the file name of this entry, and points this entry to it.
+   *
+   * @return True if a file with this file name was found
+   */
+  public boolean findNewLocation(MediaFileIndex index, boolean caseInsensitiveExactMatching, boolean useRelativePath)
   {
-    String fileSearchResult = null;
     String trimmedFileName = this.getTrackFileName().trim();
     boolean caseSensitiveMatching = !isWindows && !caseInsensitiveExactMatching;
-    String candidateFileName;
-    for (String file : fileList)
-    {
-      // Get the filename from the media library entry that we're looking at so we can compare it directly to the filename we're searching for.
-      candidateFileName = Path.of(file).getFileName().toString();
-
-      if (caseSensitiveMatching ? candidateFileName.equals(trimmedFileName) : candidateFileName.equalsIgnoreCase(trimmedFileName))
-      {
-        fileSearchResult = file;
-        break;
-      }
-    }
+    String fileSearchResult = index.find(trimmedFileName, caseSensitiveMatching);
     if (fileSearchResult != null)
     {
       this.trackPath = Path.of(fileSearchResult);
@@ -153,11 +145,11 @@ public class FilePlaylistEntry extends PlaylistEntry
     return false;
   }
 
-  public boolean updatePathToMediaLibraryIfFoundOutside(IMediaLibrary dirLists, boolean caseInsensitiveExactMatching, boolean useRelativePath)
+  public boolean updatePathToMediaLibraryIfFoundOutside(IMediaLibrary dirLists, MediaFileIndex index, boolean caseInsensitiveExactMatching, boolean useRelativePath)
   {
     if (_status == PlaylistEntryStatus.Found && !ArrayFunctions.containsStringPrefixingAnotherString(dirLists.getMediaDirectories(), this.getTrackFolder(), FilePlaylistEntry.isWindows))
     {
-      return findNewLocationFromFileList(dirLists.getNestedMediaFiles(), caseInsensitiveExactMatching, useRelativePath);
+      return findNewLocation(index, caseInsensitiveExactMatching, useRelativePath);
     }
     return false;
   }

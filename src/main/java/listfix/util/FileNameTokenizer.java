@@ -6,6 +6,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.StringTokenizer;
 
 
@@ -74,59 +75,63 @@ public class FileNameTokenizer
     return result;
   }
 
+  /**
+   * Splits a file name into its tokens, the extension and the ignored words are left out.
+   */
+  public List<String> tokenize(String fileName)
+  {
+    return splitFileName(fileName);
+  }
+
+  /**
+   * Counts how often each token occurs.
+   */
+  public static Map<String, Integer> countTokens(List<String> tokens)
+  {
+    Map<String, Integer> counts = new HashMap<>();
+    for (String token : tokens)
+    {
+      counts.merge(token, 1, Integer::sum);
+    }
+    return counts;
+  }
+
   private int scoreMatchingTokens(List<String> array1, List<String> array2)
   {
-    HashMap<String, Integer> array1Counts = new HashMap<>();
-    HashMap<String, Integer> array2Counts = new HashMap<>();
+    return score(countTokens(array1), array2.toArray(new String[0]));
+  }
 
-    for (String t : array1)
+  /**
+   * Scores the similarity of two file names, by the tokens they have in common.
+   *
+   * @param tokenCounts1 Number of occurrences of each token of the first file name
+   * @param tokens2      Tokens of the second file name
+   * @return Zero if the file names have no token in common, otherwise a score which increases with the similarity
+   */
+  public int score(Map<String, Integer> tokenCounts1, String[] tokens2)
+  {
+    Map<String, Integer> tokenCounts2 = null;
+    for (String token : tokens2)
     {
-      if (array1Counts.containsKey(t))
+      if (tokenCounts1.containsKey(token))
       {
-        array1Counts.put(t, array1Counts.get(t) + 1);
-      }
-      else
-      {
-        array1Counts.put(t, 1);
+        if (tokenCounts2 == null)
+        {
+          tokenCounts2 = new HashMap<>();
+        }
+        tokenCounts2.merge(token, 1, Integer::sum);
       }
     }
-
-    for (String t : array2)
+    if (tokenCounts2 == null)
     {
-      if (array1Counts.containsKey(t))
-      {
-        if (array2Counts.containsKey(t))
-        {
-          array2Counts.put(t, array2Counts.get(t) + 1);
-        }
-        else
-        {
-          array2Counts.put(t, 1);
-        }
-      }
+      return 0;
     }
-
-    int result = 0;
-    String token;
-    if (array2Counts.keySet().size() > 0)
+    int result = tokenCounts2.size() == 1 ? 1 : (int) Math.pow(3.0, tokenCounts2.size());
+    for (Map.Entry<String, Integer> entry : tokenCounts2.entrySet())
     {
-      result = array2Counts.keySet().size() == 1 ? 1 : (int) Math.pow(3.0, array2Counts.keySet().size());
-      for (String s : array2Counts.keySet())
-      {
-        token = s;
-        int array1Count = array1Counts.get(token);
-        int array2Count = array2Counts.get(token);
-        if (array1Count < array2Count)
-        {
-          result = result + ((token.length() - 1) * array1Count);
-        }
-        else
-        {
-          result = result + ((token.length() - 1) * array2Count);
-        }
-      }
+      int count = Math.min(tokenCounts1.get(entry.getKey()), entry.getValue());
+      result = result + ((entry.getKey().length() - 1) * count);
     }
-
     return result;
   }
 }
