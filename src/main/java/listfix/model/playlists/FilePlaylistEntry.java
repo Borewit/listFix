@@ -102,7 +102,7 @@ public class FilePlaylistEntry extends PlaylistEntry
     this.uriNotation = uriOnly || (this.uriNotation && sameFormat);
 
     final String source = this.media.getSource().toString();
-    if (this.uriNotation && FileUri.isFileUri(source) && this.trackPath.equals(parsePath(source)))
+    if (this.uriNotation && FileUri.isFileUri(source) && isTrackPath(parsePath(source), playlistDirectory))
     {
       // Keep the URI as it was written in the playlist
       return;
@@ -120,6 +120,16 @@ public class FilePlaylistEntry extends PlaylistEntry
     {
       this.media.getSource().setURL(path.toString());
     }
+  }
+
+  /**
+   * Tells if the given path, as read from the playlist, is the current path of this track.
+   * On Windows a path like "/music/a.mp3" has no drive, it gets the drive of the playlist when it is made absolute.
+   */
+  private boolean isTrackPath(Path path, Path playlistDirectory)
+  {
+    return this.trackPath.equals(path)
+      || path.getRoot() != null && playlistDirectory != null && this.trackPath.equals(playlistDirectory.resolve(path));
   }
 
   private static Path convertPath(Path path)
