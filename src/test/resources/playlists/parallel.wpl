@@ -1,0 +1,19 @@
+<?wpl version="1.0"?>
+<smil>
+  <head>
+    <title>Parallel</title>
+  </head>
+  <body>
+    <seq>
+      <media src="a.mp3"/>
+      <par>
+        <media src="b.mp3"/>
+        <seq>
+          <media src="c.mp3"/>
+          <media src="d.mp3"/>
+        </seq>
+      </par>
+      <media src="e.mp3"/>
+    </seq>
+  </body>
+</smil>

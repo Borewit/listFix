@@ -194,18 +194,21 @@ public class Playlist
     }
   }
 
-  private void toPlaylistEntries(List<PlaylistEntry> playlistEntries, Sequence sequence)
+  /**
+   * Adds the media of a sequence or parallel block, and of the blocks in it, in the order of the playlist.
+   */
+  private void toPlaylistEntries(List<PlaylistEntry> playlistEntries, AbstractTimeContainer container)
   {
-    sequence.getComponents().forEach(component -> {
+    container.getComponents().forEach(component -> {
       if (component instanceof Media)
       {
         Media media = (Media) component;
         PlaylistEntry playlistEntry = PlaylistEntry.makePlaylistEntry(this, media);
         playlistEntries.add(playlistEntry);
       }
-      else if (component instanceof Sequence)
+      else if (component instanceof AbstractTimeContainer)
       {
-        toPlaylistEntries(playlistEntries, (Sequence) component);
+        toPlaylistEntries(playlistEntries, (AbstractTimeContainer) component);
       }
       else
       {
