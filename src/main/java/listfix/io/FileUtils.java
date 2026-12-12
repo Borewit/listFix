@@ -7,6 +7,7 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -105,6 +106,46 @@ public class FileUtils
     {
       return trackPath;
     }
+  }
+
+  /**
+   * Tells if a path is the given directory, or is located somewhere below it.
+   * Compares whole path segments, so "C:\\Music2" is not located in "C:\\Music".
+   * Works on strings, as the paths may originate from another file system than the one in use.
+   *
+   * @param path       Path of a file or directory
+   * @param directory  Directory which may contain the path
+   * @param ignoreCase True to compare case-insensitive
+   * @return True if the path is equal to, or located in the directory
+   */
+  public static boolean isInDirectory(String path, String directory, boolean ignoreCase)
+  {
+    // The separator ending a root, like "C:\" or "/", is not part of the directory name
+    int length = directory.length();
+    while (length > 0 && isSeparator(directory.charAt(length - 1)))
+    {
+      length--;
+    }
+    if (!path.regionMatches(ignoreCase, 0, directory, 0, length))
+    {
+      return false;
+    }
+    return path.length() == length || isSeparator(path.charAt(length));
+  }
+
+  /**
+   * Tells if a path is equal to, or located in one of the given directories.
+   *
+   * @see #isInDirectory(String, String, boolean)
+   */
+  public static boolean isInAnyDirectory(String path, Collection<String> directories, boolean ignoreCase)
+  {
+    return directories.stream().anyMatch(directory -> isInDirectory(path, directory, ignoreCase));
+  }
+
+  private static boolean isSeparator(char character)
+  {
+    return character == '/' || character == '\\';
   }
 
   public static String replaceInvalidWindowsFileSystemCharsWithChar(String input, char replacement)
