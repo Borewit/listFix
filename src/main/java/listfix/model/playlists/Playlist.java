@@ -1015,6 +1015,8 @@ public class Playlist
 
   public final void save(PlaylistFormat format, IProgressObserver<String> observer) throws IOException
   {
+    final SpecificPlaylist previousSpecificPlaylist = this.specificPlaylist;
+    final boolean sameFormat = this.getType() == format;
     this.syncEntriesToSpecificPlaylist(format);
     _logger.info(String.format("Writing playlist to %s", this.playlistPath));
     // avoid resetting total if part of batch operation
@@ -1030,6 +1032,11 @@ public class Playlist
     }
     catch (Exception e)
     {
+      if (sameFormat)
+      {
+        // Writing may have changed the text encoding to UTF-8, while the file still has the previous text encoding
+        this.specificPlaylist = previousSpecificPlaylist;
+      }
       throw new IOException(String.format("Failed to save \"%s\"", this.playlistPath), e);
     }
 

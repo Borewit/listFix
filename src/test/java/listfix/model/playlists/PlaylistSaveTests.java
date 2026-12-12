@@ -147,6 +147,25 @@ public class PlaylistSaveTests
   }
 
   @Test
+  public void failedSaveKeepsTextEncoding() throws IOException
+  {
+    Path path = write("list.m3u", entry(ACCENTED) + "\n", WINDOWS_1252);
+    Playlist playlist = load(path);
+    Playlist japanese = load(write("japanese.m3u8", entry(JAPANESE) + "\n", StandardCharsets.UTF_8));
+    playlist.addAllAt(1, japanese.getEntries());
+
+    // A directory in place of the playlist makes writing fail, after the playlist has been converted to UTF-8
+    Files.delete(path);
+    Files.createDirectory(path);
+    assertThrows(IOException.class, () -> playlist.save(playlist.getType(), null));
+    Files.delete(path);
+
+    playlist.remove(new int[]{1});
+    playlist.save(playlist.getType(), null);
+    assertEquals(entry(ACCENTED) + "\n", normalize(Files.readAllBytes(path), WINDOWS_1252));
+  }
+
+  @Test
   public void keepsFilePermissionsAndSymbolicLink() throws IOException
   {
     Path path = write("list.m3u", entry("a.mp3") + "\n", StandardCharsets.UTF_8);
