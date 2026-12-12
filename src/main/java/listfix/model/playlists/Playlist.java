@@ -21,10 +21,10 @@ import org.apache.logging.log4j.MarkerManager;
 
 import javax.swing.filechooser.FileSystemView;
 import java.awt.*;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -961,7 +961,8 @@ public class Playlist
   }
 
   /**
-   * Sync all changes tot his.specificPlaylist
+   * Sync all changes to this.specificPlaylist.
+   * The text encoding of the playlist is kept, unless it is converted to another format.
    */
   protected void syncEntriesToSpecificPlaylist(PlaylistFormat format) throws IOException
   {
@@ -981,7 +982,9 @@ public class Playlist
       }
       sequence.addComponent(media);
     });
-    this.specificPlaylist = LizzyPlaylistUtil.getProvider(format).toSpecificPlaylist(playlist);
+    SpecificPlaylist newSpecificPlaylist = LizzyPlaylistUtil.toSpecificPlaylist(playlist, format);
+    LizzyPlaylistUtil.copyTextEncoding(this.specificPlaylist, newSpecificPlaylist);
+    this.specificPlaylist = newSpecificPlaylist;
   }
 
   private Path normalizeTrackPath(Path trackPath)
@@ -1018,17 +1021,16 @@ public class Playlist
 
     // Guess the future file length, to have progress indication
     long currentFileSize = Files.isRegularFile(this.playlistPath) ? Files.size(this.playlistPath) : this._entries.size() * 65L;
-    try (OutputStream os = Files.newOutputStream(this.playlistPath))
+    try
     {
-      OutputStream observableOutputStream = observer == null ? os : new ObservableOutputStream(os, currentFileSize, observer);
-      try
-      {
-        this.specificPlaylist.writeTo(observableOutputStream);
-      }
-      catch (Exception e)
-      {
-        throw new IOException(String.format("Failed to save \"%s\"", this.playlistPath), e);
-      }
+      // Opening the file empties it, so first make sure that the playlist can be written
+      ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+      this.specificPlaylist.writeTo(observer == null ? buffer : new ObservableOutputStream(buffer, currentFileSize, observer));
+      Files.write(this.playlistPath, buffer.toByteArray());
+    }
+    catch (Exception e)
+    {
+      throw new IOException(String.format("Failed to save \"%s\"", this.playlistPath), e);
     }
 
     resetInternalStateAfterSave(observer);

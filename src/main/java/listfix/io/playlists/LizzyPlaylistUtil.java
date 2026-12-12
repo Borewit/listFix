@@ -1,6 +1,8 @@
 package listfix.io.playlists;
 
 import io.github.borewit.lizzy.playlist.*;
+import io.github.borewit.lizzy.playlist.m3u.M3U;
+import io.github.borewit.lizzy.playlist.m3u.M3U8;
 import listfix.io.FileUtils;
 import listfix.io.filters.SpecificPlaylistFileFilter;
 
@@ -110,11 +112,48 @@ public class LizzyPlaylistUtil
     return specificPlaylistFactory.readFrom(playlistPath);
   }
 
+  /**
+   * Convert a generic playlist to a playlist in the given format.
+   * An M3U playlist which cannot be represented in its text encoding will be written as UTF-8 with a byte order mark.
+   */
+  public static SpecificPlaylist toSpecificPlaylist(Playlist playlist, PlaylistFormat playlistFormat) throws IOException
+  {
+    SpecificPlaylist specificPlaylist = specificPlaylistFactory.getProvider(playlistFormat).toSpecificPlaylist(playlist);
+    if (specificPlaylist instanceof M3U)
+    {
+      ((M3U) specificPlaylist).setUtf8Fallback(true);
+    }
+    return specificPlaylist;
+  }
+
+  /**
+   * Copy the text encoding, and the use of a byte order mark, between playlists of the same text based format.
+   * Does nothing if the formats differ, or if the format is not text based.
+   */
+  public static void copyTextEncoding(SpecificPlaylist source, SpecificPlaylist target)
+  {
+    if (source instanceof M3U && target instanceof M3U)
+    {
+      ((M3U) target).setTextEncoding(((M3U) source).getTextEncoding());
+      ((M3U) target).setByteOrderMark(((M3U) source).hasByteOrderMark());
+    }
+    else if (source instanceof M3U8 && target instanceof M3U8)
+    {
+      ((M3U8) target).setTextEncoding(((M3U8) source).getTextEncoding());
+      ((M3U8) target).setByteOrderMark(((M3U8) source).hasByteOrderMark());
+    }
+    else if (source instanceof AbstractTextPlaylist && target != null && source.getClass() == target.getClass())
+    {
+      ((AbstractTextPlaylist) target).setTextEncoding(((AbstractTextPlaylist) source).getTextEncoding());
+      ((AbstractTextPlaylist) target).setByteOrderMark(((AbstractTextPlaylist) source).hasByteOrderMark());
+    }
+  }
+
   public static SpecificPlaylist writeNewPlaylist(Playlist playlist, Path path, PlaylistFormat playlistFormat, OpenOption... options) throws IOException
   {
     try (OutputStream outputStream = Files.newOutputStream(path, options))
     {
-      SpecificPlaylist specificPlaylist = specificPlaylistFactory.getProvider(playlistFormat).toSpecificPlaylist(playlist);
+      SpecificPlaylist specificPlaylist = toSpecificPlaylist(playlist, playlistFormat);
       specificPlaylist.writeTo(outputStream);
       return specificPlaylist;
     }
