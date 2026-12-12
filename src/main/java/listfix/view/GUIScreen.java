@@ -2112,6 +2112,9 @@ public final class GUIScreen extends JFrame implements IListFixGui
   {
     _logger.info(String.format("Starting ListFix() version \"%s\"...", applicationVersion));
 
+    // Before anything initializes AWT, which reads the scale once
+    DisplayScaling.applyDesktopScale();
+
     // EDT Exception
     SwingUtilities.invokeAndWait(() -> {
       // We are in the event dispatching thread
