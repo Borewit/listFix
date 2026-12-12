@@ -15,7 +15,6 @@ import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.Objects;
 import java.util.regex.Pattern;
 
 public abstract class PlaylistEntry implements Cloneable
@@ -159,7 +158,7 @@ public abstract class PlaylistEntry implements Cloneable
     try
     {
       URI uri = content.getURI();
-      if (!Objects.equals(uri.getScheme(), "file"))
+      if (!"file".equalsIgnoreCase(uri.getScheme()))
       {
         return new UriPlaylistEntry(playlist, media);
       }

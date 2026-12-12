@@ -999,6 +999,7 @@ public class Playlist
   {
     io.github.borewit.lizzy.playlist.Playlist playlist = new io.github.borewit.lizzy.playlist.Playlist();
     Sequence sequence = playlist.getRootSequence();
+    final boolean sameFormat = this.getType() == format;
     this._entries.forEach(entry -> {
       Media media = entry.getMedia();
       if (entry.isURL())
@@ -1009,7 +1010,7 @@ public class Playlist
       {
         FilePlaylistEntry fileEntry = (FilePlaylistEntry) entry;
         fileEntry.trackPath = normalizeTrackPath(fileEntry.trackPath);
-        media.getSource().setURL(fileEntry.trackPath.toString());
+        fileEntry.syncMedia(this.playlistPath.getParent(), format, sameFormat);
       }
       sequence.addComponent(media);
     });

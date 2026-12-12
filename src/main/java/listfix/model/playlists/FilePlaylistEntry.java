@@ -2,14 +2,17 @@ package listfix.model.playlists;
 
 import io.github.borewit.lizzy.content.Content;
 import io.github.borewit.lizzy.playlist.Media;
+import io.github.borewit.lizzy.playlist.PlaylistFormat;
 import listfix.config.IMediaLibrary;
 import listfix.io.FileUtils;
 import listfix.model.enums.PlaylistEntryStatus;
 import listfix.util.ArrayFunctions;
+import listfix.util.FileUri;
 import listfix.util.OperatingSystem;
 import listfix.util.PathSanitizer;
 
 import java.io.File;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
@@ -21,10 +24,17 @@ public class FilePlaylistEntry extends PlaylistEntry
   protected Path trackPath;
   protected Path playlistPath;
 
+  /**
+   * True if the playlist refers to this track with a file: URI, instead of a path.
+   */
+  private boolean uriNotation;
+
   public FilePlaylistEntry(Playlist playlist, Media media)
   {
     super(playlist, media);
-    this.trackPath = convertPath(PathSanitizer.makePath(media.getSource().toString()));
+    final String source = media.getSource().toString();
+    this.uriNotation = FileUri.isFileUri(source);
+    this.trackPath = parsePath(source);
     this.playlistPath = playlist.getPath();
     // should we skip the exists check?
     if (this.skipExistsCheck())
@@ -70,6 +80,45 @@ public class FilePlaylistEntry extends PlaylistEntry
       {
         _status = PlaylistEntryStatus.Missing;
       }
+    }
+  }
+
+  private static Path parsePath(String source)
+  {
+    return convertPath(PathSanitizer.makePath(FileUri.isFileUri(source) ? FileUri.toPath(source) : source));
+  }
+
+  /**
+   * Updates the media with the location to write to the playlist.
+   *
+   * @param playlistDirectory Directory of the playlist, may be null
+   * @param format            Format the playlist is written in
+   * @param sameFormat        False if the playlist is converted to another format
+   */
+  void syncMedia(Path playlistDirectory, PlaylistFormat format, boolean sameFormat)
+  {
+    // These formats have no notation for a path
+    final boolean uriOnly = format == PlaylistFormat.rss || format == PlaylistFormat.atom;
+    this.uriNotation = uriOnly || (this.uriNotation && sameFormat);
+
+    final String source = this.media.getSource().toString();
+    if (this.uriNotation && FileUri.isFileUri(source) && this.trackPath.equals(parsePath(source)))
+    {
+      // Keep the URI as it was written in the playlist
+      return;
+    }
+    Path path = this.trackPath;
+    if (uriOnly && !path.isAbsolute() && playlistDirectory != null)
+    {
+      path = playlistDirectory.resolve(path).normalize();
+    }
+    if (this.uriNotation && path.isAbsolute())
+    {
+      this.media.getSource().setURI(URI.create(path.toUri().toASCIIString()));
+    }
+    else
+    {
+      this.media.getSource().setURL(path.toString());
     }
   }
 
@@ -199,6 +248,7 @@ public class FilePlaylistEntry extends PlaylistEntry
       FilePlaylistEntry filePlaylistEntry = (FilePlaylistEntry) target;
       filePlaylistEntry.trackPath = this.trackPath;
       filePlaylistEntry.playlistPath = this.playlistPath;
+      filePlaylistEntry.uriNotation = this.uriNotation;
     }
   }
 

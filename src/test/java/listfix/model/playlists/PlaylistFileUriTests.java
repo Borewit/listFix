@@ -1,0 +1,195 @@
+package listfix.model.playlists;
+
+import io.github.borewit.lizzy.playlist.PlaylistFormat;
+import listfix.config.IMediaLibrary;
+import listfix.io.IPlaylistOptions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.io.IOException;
+import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Playlists which refer to a track with a file: URI.
+ */
+public class PlaylistFileUriTests
+{
+  @TempDir
+  Path tempDir;
+
+  private Path track;
+  private String uri;
+
+  @BeforeEach
+  public void createTrack() throws IOException
+  {
+    this.track = Files.createFile(Files.createDirectory(this.tempDir.resolve("music")).resolve("a b.mp3")).toAbsolutePath();
+    this.uri = this.track.toUri().toASCIIString();
+  }
+
+  private static IPlaylistOptions options(boolean relativePaths)
+  {
+    final IPlaylistOptions options = PlaylistClosestMatchTests.playlistOptions;
+    return (IPlaylistOptions) Proxy.newProxyInstance(IPlaylistOptions.class.getClassLoader(), new Class<?>[]{IPlaylistOptions.class},
+      (proxy, method, args) -> method.getName().equals("getSavePlaylistsWithRelativePaths") ? (Object) relativePaths : method.invoke(options, args));
+  }
+
+  private static Playlist load(Path path, boolean relativePaths) throws IOException
+  {
+    return Playlist.load(path, null, options(relativePaths));
+  }
+
+  private static String content(String extension, String location)
+  {
+    switch (extension)
+    {
+      case "m3u8":
+        return location + "\n";
+      case "pls":
+        return "[playlist]\nFile1=" + location + "\nNumberOfEntries=1\nVersion=2\n";
+      case "xspf":
+        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?><playlist version=\"1\" xmlns=\"http://xspf.org/ns/0/\"><trackList><track><location>"
+          + location + "</location></track></trackList></playlist>";
+      case "rss":
+        return "<?xml version=\"1.0\"?><rss version=\"2.0\"><channel><title>t</title><link>http://x/</link><description>d</description>"
+          + "<item><title>i</title><enclosure url=\"" + location + "\" length=\"1\" type=\"audio/mpeg\"/></item></channel></rss>";
+      case "atom":
+        return "<?xml version=\"1.0\"?><feed xmlns=\"http://www.w3.org/2005/Atom\"><title>t</title><id>urn:x</id><updated>2020-01-01T00:00:00Z</updated>"
+          + "<entry><title>i</title><id>urn:y</id><updated>2020-01-01T00:00:00Z</updated><link rel=\"enclosure\" href=\"" + location + "\"/></entry></feed>";
+      default:
+        throw new IllegalArgumentException(extension);
+    }
+  }
+
+  private Path write(String extension, String location) throws IOException
+  {
+    return Files.writeString(this.tempDir.resolve("list." + extension), content(extension, location));
+  }
+
+  private void assertRefersToTrack(Playlist playlist)
+  {
+    assertEquals(1, playlist.size());
+    FilePlaylistEntry entry = (FilePlaylistEntry) playlist.get(0);
+    assertEquals(this.track, entry.getAbsolutePath());
+    assertTrue(entry.isFound(), "Track is found");
+  }
+
+  private IMediaLibrary mediaLibrary()
+  {
+    return new IMediaLibrary()
+    {
+      @Override
+      public Set<String> getMediaDirectories()
+      {
+        return Set.of(track.getParent().toString());
+      }
+
+      @Override
+      public Set<String> getNestedDirectories()
+      {
+        return getMediaDirectories();
+      }
+
+      @Override
+      public Set<String> getNestedMediaFiles()
+      {
+        return Set.of(track.toString());
+      }
+    };
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"m3u8", "pls", "xspf", "rss", "atom"})
+  public void keepsUriOfExistingTrack(String extension) throws IOException
+  {
+    Path path = write(extension, this.uri);
+    Playlist playlist = load(path, false);
+    assertRefersToTrack(playlist);
+
+    playlist.save(playlist.getType(), null);
+
+    assertTrue(Files.readString(path).contains(this.uri), "URI is unchanged");
+    assertRefersToTrack(load(path, false));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"m3u8", "pls", "xspf", "rss", "atom"})
+  public void savesWithRelativePaths(String extension) throws IOException
+  {
+    Path path = write(extension, this.uri);
+    Playlist playlist = load(path, true);
+
+    playlist.save(playlist.getType(), null);
+
+    // RSS and Atom have no notation for a relative path
+    assertEquals(extension.equals("rss") || extension.equals("atom"), Files.readString(path).contains("file:"));
+    assertRefersToTrack(load(path, true));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"m3u8", "pls", "xspf", "rss", "atom"})
+  public void repairedTrackIsSavedAsUri(String extension) throws IOException
+  {
+    Path path = write(extension, this.uri.replace("/music/", "/gone/"));
+    Playlist playlist = load(path, false);
+    assertEquals(1, playlist.getMissingCount());
+
+    assertEquals(1, playlist.repair(mediaLibrary(), null).size());
+    playlist.save(playlist.getType(), null);
+
+    assertTrue(Files.readString(path).contains(this.uri), "Repaired URI");
+    assertRefersToTrack(load(path, false));
+  }
+
+  @ParameterizedTest
+  @EnumSource(PlaylistFormat.class)
+  public void convertsToEveryFormat(PlaylistFormat format) throws Exception
+  {
+    for (String location : List.of(this.uri, this.track.toString()))
+    {
+      Playlist playlist = load(write("m3u8", location), false);
+      Path target = this.tempDir.resolve("converted." + format);
+
+      playlist.saveAs(target, format, null);
+
+      assertRefersToTrack(load(target, false));
+    }
+  }
+
+  @Test
+  public void convertsUriToPath() throws Exception
+  {
+    Playlist playlist = load(write("xspf", this.uri), false);
+    Path target = this.tempDir.resolve("converted.m3u8");
+
+    playlist.saveAs(target, PlaylistFormat.m3u8, null);
+
+    assertEquals(this.track.toString(), Files.readString(target).trim());
+  }
+
+  @Test
+  public void keepsUriOfMissingTrackAsWritten() throws IOException
+  {
+    String missing = "file://localhost/gone/J%C3%B3ga%20(live).mp3";
+    Path path = write("m3u8", missing);
+    Playlist playlist = load(path, false);
+    assertEquals("J\u00f3ga (live).mp3", playlist.get(0).getTrackFileName());
+    assertFalse(playlist.get(0).isFound());
+
+    playlist.save(playlist.getType(), null);
+
+    assertEquals(missing, Files.readString(path).trim());
+  }
+}
