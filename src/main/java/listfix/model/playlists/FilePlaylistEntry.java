@@ -318,6 +318,6 @@ public class FilePlaylistEntry extends PlaylistEntry
   @Override
   public int hashCode()
   {
-    return this.trackPath.hashCode();
+    return this.getAbsolutePath().hashCode();
   }
 }
