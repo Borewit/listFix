@@ -36,12 +36,14 @@ listFix() reads and writes playlists with [Lizzy](https://github.com/Borewit/liz
 
 ## Run the application
 
-From the command line:
+From the command line, which requires Java 17 or later:
 ```shell
 java -jar listFix-2.7.0-all.jar
 ```
 
 ## Development
+
+Requires JDK 17 or later.
 
 ### Build project
 In project folder, run:
