@@ -2,14 +2,17 @@ package listfix.model.playlists;
 
 import io.github.borewit.lizzy.content.Content;
 import io.github.borewit.lizzy.playlist.Media;
+import io.github.borewit.lizzy.playlist.PlaylistFormat;
 import listfix.config.IMediaLibrary;
 import listfix.io.FileUtils;
 import listfix.model.enums.PlaylistEntryStatus;
 import listfix.util.ArrayFunctions;
+import listfix.util.FileUri;
 import listfix.util.OperatingSystem;
 import listfix.util.PathSanitizer;
 
 import java.io.File;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
@@ -21,10 +24,17 @@ public class FilePlaylistEntry extends PlaylistEntry
   protected Path trackPath;
   protected Path playlistPath;
 
+  /**
+   * True if the playlist refers to this track with a file: URI, instead of a path.
+   */
+  boolean uriNotation;
+
   public FilePlaylistEntry(Playlist playlist, Media media)
   {
     super(playlist, media);
-    this.trackPath = convertPath(PathSanitizer.makePath(media.getSource().toString()));
+    final String source = media.getSource().toString();
+    this.uriNotation = FileUri.isFileUri(source);
+    this.trackPath = parsePath(source);
     this.playlistPath = playlist.getPath();
     // should we skip the exists check?
     if (this.skipExistsCheck())
@@ -71,6 +81,73 @@ public class FilePlaylistEntry extends PlaylistEntry
         _status = PlaylistEntryStatus.Missing;
       }
     }
+  }
+
+  private static Path parsePath(String source)
+  {
+    if (!FileUri.isFileUri(source))
+    {
+      return convertPath(PathSanitizer.makePath(source));
+    }
+    final String uriPath = FileUri.toPath(source);
+    if (!isWindows)
+    {
+      // A backslash is part of a name here, where it is a separator in a path of a playlist
+      final Path path = Path.of(uriPath);
+      if (path.getFileName() != null)
+      {
+        return path;
+      }
+    }
+    return convertPath(PathSanitizer.makePath(uriPath));
+  }
+
+  /**
+   * Updates the media with the location to write to the playlist.
+   *
+   * @param playlistDirectory Absolute path of the directory of the playlist, may be null
+   * @param format            Format the playlist is written in
+   * @param sameFormat        False if the playlist is converted to another format
+   */
+  void syncMedia(Path playlistDirectory, PlaylistFormat format, boolean sameFormat)
+  {
+    // These formats have no notation for a path
+    final boolean uriOnly = format == PlaylistFormat.rss || format == PlaylistFormat.atom;
+    this.uriNotation = uriOnly || (this.uriNotation && sameFormat);
+
+    final String source = this.media.getSource().toString();
+    if (this.uriNotation && FileUri.isFileUri(source) && (!uriOnly || FileUri.isValidAbsoluteUri(source))
+      && isTrackPath(parsePath(source), playlistDirectory))
+    {
+      // Keep the URI as it was written in the playlist
+      return;
+    }
+    Path path = this.trackPath;
+    // A backslash in a path is read as a separator, so on other systems than Windows such a name needs a URI
+    final boolean needsUri = uriOnly || !isWindows && path.toString().indexOf('\\') >= 0;
+    if (needsUri && !path.isAbsolute() && playlistDirectory != null)
+    {
+      path = playlistDirectory.resolve(path).normalize();
+    }
+    if ((this.uriNotation || needsUri) && path.isAbsolute())
+    {
+      this.media.getSource().setURI(URI.create(path.toUri().toASCIIString()));
+    }
+    else
+    {
+      this.media.getSource().setURL(path.toString());
+    }
+  }
+
+  /**
+   * Tells if the given path, as read from the playlist, is the current path of this track.
+   * That may have been made absolute, a relative path with the directory of the playlist.
+   * On Windows a path like "/music/a.mp3" has no drive, it gets the drive of the playlist.
+   */
+  private boolean isTrackPath(Path path, Path playlistDirectory)
+  {
+    return this.trackPath.equals(path)
+      || playlistDirectory != null && this.trackPath.equals(playlistDirectory.resolve(path));
   }
 
   private static Path convertPath(Path path)
@@ -199,6 +276,7 @@ public class FilePlaylistEntry extends PlaylistEntry
       FilePlaylistEntry filePlaylistEntry = (FilePlaylistEntry) target;
       filePlaylistEntry.trackPath = this.trackPath;
       filePlaylistEntry.playlistPath = this.playlistPath;
+      filePlaylistEntry.uriNotation = this.uriNotation;
     }
   }
 

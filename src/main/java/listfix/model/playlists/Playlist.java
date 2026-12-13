@@ -999,6 +999,7 @@ public class Playlist
   {
     io.github.borewit.lizzy.playlist.Playlist playlist = new io.github.borewit.lizzy.playlist.Playlist();
     Sequence sequence = playlist.getRootSequence();
+    final boolean sameFormat = this.getType() == format;
     this._entries.forEach(entry -> {
       Media media = entry.getMedia();
       if (entry.isURL())
@@ -1009,7 +1010,7 @@ public class Playlist
       {
         FilePlaylistEntry fileEntry = (FilePlaylistEntry) entry;
         fileEntry.trackPath = normalizeTrackPath(fileEntry.trackPath);
-        media.getSource().setURL(fileEntry.trackPath.toString());
+        fileEntry.syncMedia(getPlaylistDirectory(), format, sameFormat);
       }
       sequence.addComponent(media);
     });
@@ -1027,21 +1028,33 @@ public class Playlist
   {
     final Path trackPath = entry.trackPath;
     final String location = entry.getMedia().getSource().toString();
+    final boolean uriNotation = entry.uriNotation;
     return () -> {
       entry.trackPath = trackPath;
+      entry.uriNotation = uriNotation;
       entry.getMedia().getSource().setURL(location);
     };
   }
 
+  /**
+   * The folder the locations in the playlist are relative to, absolute also if the playlist was opened with a relative path.
+   */
+  private Path getPlaylistDirectory()
+  {
+    final Path path = this.playlistPath.isAbsolute() ? this.playlistPath : this.playlistPath.toAbsolutePath().normalize();
+    return path.getParent();
+  }
+
   private Path normalizeTrackPath(Path trackPath)
   {
+    final Path playlistDirectory = getPlaylistDirectory();
     if (this.playListOptions.getSavePlaylistsWithRelativePaths())
     {
-      if (trackPath.isAbsolute() && this.playlistPath.getParent() != null)
+      if (trackPath.isAbsolute() && playlistDirectory != null)
       {
         try
         {
-          return this.playlistPath.getParent().relativize(trackPath);
+          return playlistDirectory.relativize(trackPath);
         }
         catch (IllegalArgumentException ignore) {
           // Maybe thrown if the track and playlist have no common root
@@ -1051,9 +1064,9 @@ public class Playlist
     }
     else
     {
-      if (!trackPath.isAbsolute() && this.playlistPath.getParent() != null)
+      if (!trackPath.isAbsolute() && playlistDirectory != null)
       {
-        return this.playlistPath.getParent().resolve(trackPath);
+        return playlistDirectory.resolve(trackPath);
       }
       return trackPath;
     }
