@@ -1531,6 +1531,16 @@ public final class GUIScreen extends JFrame implements IListFixGui
     final String text = unmappable.getText().length() > 300 ? unmappable.getText().substring(0, 300) + "..." : unmappable.getText();
     _logger.info(String.format("Cannot save \"%s\": %s", path, unmappable.getMessage()));
 
+    if (isOpenInOtherTab(playlist, m3u8Path))
+    {
+      // The other tab still has the previous contents of that file, and would overwrite it when it is saved
+      JOptionPane.showMessageDialog(this, new JTransparentTextArea(String.format("\"%s\" has not been saved, because the following text cannot be stored reliably in its text encoding (%s):%n%n%s%n%n"
+            + "It can be saved as M3U8, but \"%s\" is open in another tab. Close that tab first, or use \"Save As\" with another name.",
+          path.getFileName(), unmappable.getTextEncoding(), text, m3u8Path.getFileName())),
+        "Characters Not Supported", JOptionPane.WARNING_MESSAGE);
+      return false;
+    }
+
     String message = String.format("\"%s\" has not been saved, because the following text cannot be stored reliably in its text encoding (%s):%n%n%s%n%n"
         + "Do you want to save the playlist as \"%s\" instead, which supports all characters?",
       path.getFileName(), unmappable.getTextEncoding(), text, m3u8Path.getFileName());
@@ -1554,6 +1564,27 @@ public final class GUIScreen extends JFrame implements IListFixGui
       _logger.error("Error saving your playlist", ex);
       JOptionPane.showMessageDialog(this, new JTransparentTextArea("Sorry, there was an error saving your playlist.  Please try again, or file a bug report."));
       return false;
+    }
+  }
+
+  private boolean isOpenInOtherTab(Playlist playlist, Path path)
+  {
+    return this._playlistTabbedPane.getPlaylistEditors().stream()
+      .map(PlaylistEditCtrl::getPlaylist)
+      .filter(other -> other != playlist)
+      .anyMatch(other -> isSameFile(other.getPath(), path));
+  }
+
+  private static boolean isSameFile(Path path, Path other)
+  {
+    try
+    {
+      return Files.isSameFile(path, other);
+    }
+    catch (IOException e)
+    {
+      // One of them does not exist
+      return path.toAbsolutePath().normalize().equals(other.toAbsolutePath().normalize());
     }
   }
 

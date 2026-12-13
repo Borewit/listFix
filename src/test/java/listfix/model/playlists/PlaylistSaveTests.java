@@ -208,6 +208,21 @@ public class PlaylistSaveTests
   }
 
   @Test
+  public void failedSaveAsKeepsLocationOfTracks() throws Exception
+  {
+    Path path = write("list.m3u8", "sub/track.mp3\n" + entry(JAPANESE) + "\n", StandardCharsets.UTF_8);
+    Path track = this.tempDir.resolve("sub").resolve("track.mp3");
+    Playlist playlist = load(path);
+    Path other = Files.createDirectory(this.tempDir.resolve("other")).resolve("list.m3u");
+
+    assertNamesTrack(assertThrows(IOException.class, () -> playlist.saveAs(other, PlaylistFormat.m3u, null)));
+
+    assertEquals(Path.of("sub", "track.mp3"), ((FilePlaylistEntry) playlist.get(0)).getTrackPath());
+    playlist.save(playlist.getType(), null);
+    assertEquals(track, ((FilePlaylistEntry) load(path).get(0)).getAbsolutePath());
+  }
+
+  @Test
   public void temporaryPlaylistIsOnlyM3u8IfNeeded() throws IOException
   {
     Path path = write("list.m3u8", entry(ACCENTED) + "\n" + entry(JAPANESE) + "\n", StandardCharsets.UTF_8);

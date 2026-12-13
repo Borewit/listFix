@@ -1018,6 +1018,21 @@ public class Playlist
     this.specificPlaylist = newSpecificPlaylist;
   }
 
+  /**
+   * Remembers the location of an entry, which is changed when the playlist is saved.
+   *
+   * @return Restores the location
+   */
+  private static Runnable restoreLocation(FilePlaylistEntry entry)
+  {
+    final Path trackPath = entry.trackPath;
+    final String location = entry.getMedia().getSource().toString();
+    return () -> {
+      entry.trackPath = trackPath;
+      entry.getMedia().getSource().setURL(location);
+    };
+  }
+
   private Path normalizeTrackPath(Path trackPath)
   {
     if (this.playListOptions.getSavePlaylistsWithRelativePaths())
@@ -1047,7 +1062,10 @@ public class Playlist
   public final void save(PlaylistFormat format, IProgressObserver<String> observer) throws IOException
   {
     final SpecificPlaylist previousSpecificPlaylist = this.specificPlaylist;
-    this.syncEntriesToSpecificPlaylist(format);
+    final List<Runnable> restoreLocations = this._entries.stream()
+      .filter(entry -> !entry.isURL())
+      .map(entry -> restoreLocation((FilePlaylistEntry) entry))
+      .collect(Collectors.toList());
     _logger.info(String.format("Writing playlist to %s", this.playlistPath));
     // avoid resetting total if part of batch operation
 
@@ -1055,6 +1073,7 @@ public class Playlist
     long currentFileSize = Files.isRegularFile(this.playlistPath) ? Files.size(this.playlistPath) : this._entries.size() * 65L;
     try
     {
+      this.syncEntriesToSpecificPlaylist(format);
       // Opening the file empties it, so first make sure that the playlist can be written
       ByteArrayOutputStream buffer = new ByteArrayOutputStream();
       this.specificPlaylist.writeTo(observer == null ? buffer : new ObservableOutputStream(buffer, currentFileSize, observer));
@@ -1064,6 +1083,8 @@ public class Playlist
     {
       // The file still has the previous format and text encoding
       this.specificPlaylist = previousSpecificPlaylist;
+      // The locations may have been made relative to, or resolved against, a path the playlist is not saved to
+      restoreLocations.forEach(Runnable::run);
       throw new IOException(String.format("Failed to save \"%s\"", this.playlistPath), e);
     }
 
