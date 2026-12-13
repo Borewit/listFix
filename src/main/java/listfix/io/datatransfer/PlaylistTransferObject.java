@@ -17,7 +17,8 @@ public class PlaylistTransferObject
 {
   public static DataFlavor M3uPlaylistDataFlavor = new DataFlavor("audio/mpegurl", "M3U Playlist");
 
-  private static final PlaylistFormat playlistFormat = PlaylistFormat.m3u;
+  // Unicode, so every track can be transferred
+  private static final PlaylistFormat playlistFormat = PlaylistFormat.m3u8;
 
   public static void serialize(Playlist playlist, OutputStream outputStream) throws IOException
   {
