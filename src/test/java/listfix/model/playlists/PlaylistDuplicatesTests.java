@@ -93,9 +93,11 @@ public class PlaylistDuplicatesTests
     // Relative to the working directory, which has to be on the same drive
     Path folder = Files.createTempDirectory(Files.createDirectories(Path.of("build", "tmp")), "duplicates");
     Path path = folder.resolve("list.m3u8");
+    Path track = folder.resolve("01.mp3");
     try
     {
-      Files.write(path, List.of("01.mp3", folder.resolve("01.mp3").toAbsolutePath().toString()));
+      Files.createFile(track);
+      Files.write(path, List.of("01.mp3", track.toAbsolutePath().toString()));
       Playlist playlist = Playlist.load(path, null, PlaylistClosestMatchTests.playlistOptions);
 
       assertEquals(1, playlist.removeDuplicates());
@@ -103,6 +105,7 @@ public class PlaylistDuplicatesTests
     finally
     {
       Files.deleteIfExists(path);
+      Files.deleteIfExists(track);
       Files.deleteIfExists(folder);
     }
   }
