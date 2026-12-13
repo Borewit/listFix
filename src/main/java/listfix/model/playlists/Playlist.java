@@ -960,15 +960,19 @@ public class Playlist
     }
   }
 
+  /**
+   * Removes the entries which refer to the same file, or the same URL, as an earlier entry.
+   *
+   * @return Number of entries removed
+   */
   public int removeDuplicates()
   {
     int removed = 0;
-    Set<String> found = new HashSet<>();
+    Set<PlaylistEntry> found = new HashSet<>();
     for (int ix = 0; ix < _entries.size(); )
     {
       PlaylistEntry entry = _entries.get(ix);
-      String name = entry.getTrackFileName();
-      if (found.contains(name))
+      if (found.contains(entry))
       {
         // duplicate found, remove
         _entries.remove(ix);
@@ -976,7 +980,7 @@ public class Playlist
       }
       else
       {
-        found.add(name);
+        found.add(entry);
         ix++;
       }
     }
