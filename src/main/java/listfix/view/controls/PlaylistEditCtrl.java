@@ -1495,22 +1495,7 @@ public class PlaylistEditCtrl extends JPanel
         try
         {
           PlaylistEntryList data = (PlaylistEntryList) t.getTransferData(_playlistEntryListFlavor);
-          List<PlaylistEntry> entries = data.getList();
-          int removedAt;
-          int insertAtUpdated = dl.getRow();
-          for (PlaylistEntry entry : entries)
-          {
-            // remove them all, we'll re-addAt them in bulk...
-            removedAt = playlist.remove(entry);
-
-            // Was the thing we just removed above where we're inserting?
-            if (removedAt < insertAtUpdated)
-            {
-              insertAtUpdated--;
-            }
-          }
-
-          playlist.addAllAt(insertAtUpdated, entries);
+          playlist.move(data.getList(), dl.getRow());
 
           return true;
         }

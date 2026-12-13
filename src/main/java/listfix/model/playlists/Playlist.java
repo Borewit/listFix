@@ -867,12 +867,28 @@ public class Playlist
     refreshStatus();
   }
 
-  public int remove(PlaylistEntry entry)
+  /**
+   * Moves entries to another position. Entries which are not in this playlist are inserted.
+   *
+   * @param entries Entries to move
+   * @param index   Position to move to, counted before the entries are moved
+   */
+  public void move(List<PlaylistEntry> entries, int index)
   {
-    int result = _entries.indexOf(entry);
-    _entries.remove(entry);
-    refreshStatus();
-    return result;
+    int insertAt = index;
+    for (PlaylistEntry entry : entries)
+    {
+      final int removeAt = indexOf(entry);
+      if (removeAt >= 0)
+      {
+        _entries.remove(removeAt);
+        if (removeAt < insertAt)
+        {
+          insertAt--;
+        }
+      }
+    }
+    addAllAt(insertAt, entries);
   }
 
   public void reorder(SortIx sortIx, boolean isDescending)
@@ -1199,8 +1215,21 @@ public class Playlist
     return path;
   }
 
-  public int indexOf(PlaylistEntry playlistEntry) {
-    return this._entries.indexOf(playlistEntry);
+  /**
+   * Returns the position of this very entry, the playlist may have other entries which refer to the same track.
+   *
+   * @return -1 if the entry is not in this playlist
+   */
+  public int indexOf(PlaylistEntry playlistEntry)
+  {
+    for (int i = 0; i < this._entries.size(); i++)
+    {
+      if (this._entries.get(i) == playlistEntry)
+      {
+        return i;
+      }
+    }
+    return -1;
   }
 
 }
