@@ -105,7 +105,7 @@ public class FilePlaylistEntry extends PlaylistEntry
   /**
    * Updates the media with the location to write to the playlist.
    *
-   * @param playlistDirectory Directory of the playlist, may be null
+   * @param playlistDirectory Absolute path of the directory of the playlist, may be null
    * @param format            Format the playlist is written in
    * @param sameFormat        False if the playlist is converted to another format
    */
@@ -127,7 +127,7 @@ public class FilePlaylistEntry extends PlaylistEntry
     final boolean needsUri = uriOnly || !isWindows && path.toString().indexOf('\\') >= 0;
     if (needsUri && !path.isAbsolute() && playlistDirectory != null)
     {
-      path = playlistDirectory.toAbsolutePath().resolve(path).normalize();
+      path = playlistDirectory.resolve(path).normalize();
     }
     if ((this.uriNotation || needsUri) && path.isAbsolute())
     {

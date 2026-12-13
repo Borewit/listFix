@@ -1010,7 +1010,7 @@ public class Playlist
       {
         FilePlaylistEntry fileEntry = (FilePlaylistEntry) entry;
         fileEntry.trackPath = normalizeTrackPath(fileEntry.trackPath);
-        fileEntry.syncMedia(this.playlistPath.getParent(), format, sameFormat);
+        fileEntry.syncMedia(getPlaylistDirectory(), format, sameFormat);
       }
       sequence.addComponent(media);
     });
@@ -1036,15 +1036,25 @@ public class Playlist
     };
   }
 
+  /**
+   * The folder the locations in the playlist are relative to, absolute also if the playlist was opened with a relative path.
+   */
+  private Path getPlaylistDirectory()
+  {
+    final Path path = this.playlistPath.isAbsolute() ? this.playlistPath : this.playlistPath.toAbsolutePath().normalize();
+    return path.getParent();
+  }
+
   private Path normalizeTrackPath(Path trackPath)
   {
+    final Path playlistDirectory = getPlaylistDirectory();
     if (this.playListOptions.getSavePlaylistsWithRelativePaths())
     {
-      if (trackPath.isAbsolute() && this.playlistPath.getParent() != null)
+      if (trackPath.isAbsolute() && playlistDirectory != null)
       {
         try
         {
-          return this.playlistPath.getParent().relativize(trackPath);
+          return playlistDirectory.relativize(trackPath);
         }
         catch (IllegalArgumentException ignore) {
           // Maybe thrown if the track and playlist have no common root
@@ -1054,9 +1064,9 @@ public class Playlist
     }
     else
     {
-      if (!trackPath.isAbsolute() && this.playlistPath.getParent() != null)
+      if (!trackPath.isAbsolute() && playlistDirectory != null)
       {
-        return this.playlistPath.getParent().resolve(trackPath);
+        return playlistDirectory.resolve(trackPath);
       }
       return trackPath;
     }

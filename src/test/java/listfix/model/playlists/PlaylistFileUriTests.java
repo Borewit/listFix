@@ -7,7 +7,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.extension.AnnotatedElementContext;
+import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.io.TempDirFactory;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -236,20 +239,36 @@ public class PlaylistFileUriTests
     }
   }
 
+  /**
+   * The playlist is in a folder below the working directory: with "..", a folder which is added twice may go unnoticed.
+   */
   @ParameterizedTest
   @EnumSource(value = PlaylistFormat.class, names = {"pls", "rss", "atom"})
   @DisabledOnOs(OS.WINDOWS)
-  public void convertsPlaylistWithRelativePath(PlaylistFormat format) throws Exception
+  public void convertsPlaylistWithRelativePath(PlaylistFormat format, @TempDir(factory = InBuildDirectory.class) Path directory) throws Exception
   {
-    this.track = Files.createFile(this.track.resolveSibling("a\\b.mp3"));
+    Path relativeDirectory = Path.of("").toAbsolutePath().relativize(directory.toAbsolutePath());
+    this.track = Files.createFile(Files.createDirectory(directory.resolve("music")).resolve("a\\b.mp3")).toAbsolutePath();
     this.uri = this.track.toUri().toASCIIString();
-    Path directory = Path.of("").toAbsolutePath().relativize(this.tempDir.toAbsolutePath());
-    write("m3u8", "file:music/a%5Cb.mp3");
-    Playlist playlist = load(directory.resolve("list.m3u8"), true);
+    Path source = Files.writeString(relativeDirectory.resolve("list.m3u8"), "file:music/a%5Cb.mp3\n");
+    for (boolean relativePaths : new boolean[]{false, true})
+    {
+      Path target = relativeDirectory.resolve("converted." + format);
+      Playlist playlist = load(source, relativePaths);
 
-    playlist.saveAs(directory.resolve("converted." + format), format, null);
+      playlist.saveAs(target, format, null);
 
-    assertTrue(Files.readString(this.tempDir.resolve("converted." + format)).contains(this.uri));
+      assertTrue(Files.readString(target).contains(this.uri), "Relative paths: " + relativePaths);
+    }
+  }
+
+  static class InBuildDirectory implements TempDirFactory
+  {
+    @Override
+    public Path createTempDirectory(AnnotatedElementContext elementContext, ExtensionContext extensionContext) throws IOException
+    {
+      return Files.createTempDirectory(Files.createDirectories(Path.of("build")).toAbsolutePath(), "playlist");
+    }
   }
 
   /**
