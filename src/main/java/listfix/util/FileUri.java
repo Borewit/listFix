@@ -31,14 +31,15 @@ public final class FileUri
   }
 
   /**
-   * Tells if the text is a properly encoded URI with an absolute path.
+   * Tells if the text is a properly encoded URI with an absolute path, and nothing following the path.
    */
   public static boolean isValidAbsoluteUri(String text)
   {
     try
     {
-      final String path = new URI(text).getPath();
-      return path != null && path.startsWith("/");
+      final URI uri = new URI(text);
+      // An unencoded "#" or "?" is taken for a part of the name by toPath()
+      return uri.getPath() != null && uri.getPath().startsWith("/") && uri.getRawQuery() == null && uri.getRawFragment() == null;
     }
     catch (URISyntaxException e)
     {

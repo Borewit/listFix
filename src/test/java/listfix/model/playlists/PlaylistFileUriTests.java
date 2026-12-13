@@ -215,6 +215,45 @@ public class PlaylistFileUriTests
     assertEquals(this.uri, Files.readString(path).trim());
   }
 
+  /**
+   * A backslash in a path is read as a separator, so a name with a backslash can only be written as a URI.
+   */
+  @ParameterizedTest
+  @EnumSource(PlaylistFormat.class)
+  @DisabledOnOs(OS.WINDOWS)
+  public void convertsTrackWithBackslashInName(PlaylistFormat format) throws Exception
+  {
+    this.track = Files.createFile(this.track.resolveSibling("a\\b.mp3"));
+    this.uri = this.track.toUri().toASCIIString();
+    for (boolean relativePaths : new boolean[]{false, true})
+    {
+      Playlist playlist = load(write("xspf", this.uri), relativePaths);
+      Path target = this.tempDir.resolve("converted." + format);
+
+      playlist.saveAs(target, format, null);
+
+      assertRefersToTrack(load(target, relativePaths));
+    }
+  }
+
+  /**
+   * A player may not encode a hash or a question mark, which are no part of the path of a valid URI.
+   */
+  @ParameterizedTest
+  @EnumSource(value = PlaylistFormat.class, names = {"rss", "atom"})
+  public void convertsUriWithHashWhichIsNotEncoded(PlaylistFormat format) throws Exception
+  {
+    this.track = Files.createFile(this.track.resolveSibling("a#b.mp3"));
+    this.uri = this.track.toUri().toASCIIString();
+    Playlist playlist = load(write("m3u8", this.uri.replace("%23", "#")), false);
+    assertRefersToTrack(playlist);
+    Path target = this.tempDir.resolve("converted." + format);
+
+    playlist.saveAs(target, format, null);
+
+    assertTrue(Files.readString(target).contains(this.uri));
+  }
+
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   public void keepsRelativeUri(boolean relativePaths) throws IOException

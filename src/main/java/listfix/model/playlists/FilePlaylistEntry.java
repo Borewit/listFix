@@ -123,11 +123,13 @@ public class FilePlaylistEntry extends PlaylistEntry
       return;
     }
     Path path = this.trackPath;
-    if (uriOnly && !path.isAbsolute() && playlistDirectory != null)
+    // A backslash in a path is read as a separator, so on other systems than Windows such a name needs a URI
+    final boolean needsUri = uriOnly || !isWindows && path.toString().indexOf('\\') >= 0;
+    if (needsUri && !path.isAbsolute() && playlistDirectory != null)
     {
       path = playlistDirectory.resolve(path).normalize();
     }
-    if (this.uriNotation && path.isAbsolute())
+    if ((this.uriNotation || needsUri) && path.isAbsolute())
     {
       this.media.getSource().setURI(URI.create(path.toUri().toASCIIString()));
     }
