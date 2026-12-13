@@ -221,20 +221,20 @@ public class FilePlaylistEntry extends PlaylistEntry
 
   public boolean updatePathToMediaLibraryIfFoundOutside(IMediaLibrary dirLists, MediaFileIndex index, boolean caseInsensitiveExactMatching, boolean useRelativePath)
   {
-    if (_status == PlaylistEntryStatus.Found && !this.isInMediaLibrary(dirLists))
+    if (_status == PlaylistEntryStatus.Found && !this.isInMediaLibrary(dirLists, index))
     {
       return findNewLocation(index, caseInsensitiveExactMatching, useRelativePath);
     }
     return false;
   }
 
-  private boolean isInMediaLibrary(IMediaLibrary mediaLibrary)
+  private boolean isInMediaLibrary(IMediaLibrary mediaLibrary, MediaFileIndex index)
   {
     // The media library has absolute paths, the path of the track may be relative to the playlist
     final String path = this.getAbsolutePath().toString();
     return FileUtils.isInAnyDirectory(path, mediaLibrary.getMediaDirectories(), isWindows)
       // The files may be listed with a UNC path, while the media directory is on a mapped drive
-      || mediaLibrary.getNestedMediaFiles().contains(path);
+      || index.contains(path, !isWindows);
   }
 
   public Path getTrackPath()

@@ -3,6 +3,8 @@ package listfix.model.playlists;
 import listfix.config.IMediaLibrary;
 import listfix.io.IPlaylistOptions;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -124,6 +126,23 @@ public class PlaylistRepairHealthyTracksTests
   public void keepsTrackListedWithOtherNotationThanMediaDirectory(boolean batch) throws IOException
   {
     Playlist playlist = load(this.secondAlbum, false, false);
+
+    repair(playlist, mediaLibrary("Z:\\music"), batch);
+
+    assertUntouched(this.secondAlbum, playlist);
+  }
+
+  /**
+   * Windows does not distinguish upper and lower case in the location of a file.
+   */
+  @EnabledOnOs(OS.WINDOWS)
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  public void keepsTrackListedWithOtherCase(boolean batch) throws IOException
+  {
+    Playlist playlist = load(this.secondAlbum, false, false);
+    this.firstAlbum = Path.of(this.firstAlbum.toString().toUpperCase());
+    this.secondAlbum = Path.of(this.secondAlbum.toString().toUpperCase());
 
     repair(playlist, mediaLibrary("Z:\\music"), batch);
 
