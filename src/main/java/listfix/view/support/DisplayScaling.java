@@ -7,8 +7,12 @@ import org.apache.logging.log4j.Logger;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Optional;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -82,32 +86,51 @@ public final class DisplayScaling
 
   private static Optional<String> readXResources()
   {
+    return readOutput(Duration.ofSeconds(2), "xrdb", "-query");
+  }
+
+  /**
+   * Runs a command, which is terminated if it takes too long.
+   *
+   * @param timeout Time the command gets to finish
+   * @return The output of the command, empty if it failed or did not finish in time
+   */
+  static Optional<String> readOutput(Duration timeout, String... command)
+  {
+    final long deadline = System.nanoTime() + timeout.toNanos();
+    Process process = null;
     try
     {
-      Process process = new ProcessBuilder("xrdb", "-query")
+      process = new ProcessBuilder(command)
         .redirectError(ProcessBuilder.Redirect.DISCARD)
         .start();
-      String output;
-      try (InputStream inputStream = process.getInputStream())
-      {
-        output = new String(inputStream.readAllBytes(), StandardCharsets.UTF_8);
-      }
-      if (!process.waitFor(2, TimeUnit.SECONDS))
-      {
-        process.destroy();
-        return Optional.empty();
-      }
-      return process.exitValue() == 0 ? Optional.of(output) : Optional.empty();
+      // Read while waiting: the command cannot finish if nobody reads its output, and reading does not end if the command hangs
+      final InputStream inputStream = process.getInputStream();
+      final FutureTask<String> output = new FutureTask<>(() -> new String(inputStream.readAllBytes(), StandardCharsets.UTF_8));
+      final Thread reader = new Thread(output, "read-output");
+      reader.setDaemon(true);
+      reader.start();
+
+      final String text = output.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
+      final boolean finished = process.waitFor(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
+      return finished && process.exitValue() == 0 ? Optional.of(text) : Optional.empty();
     }
-    catch (IOException e)
+    catch (IOException | ExecutionException | TimeoutException e)
     {
-      _logger.debug("Cannot read the X resources to determine the desktop scale", e);
+      _logger.debug("Cannot read the output of {}", command[0], e);
       return Optional.empty();
     }
     catch (InterruptedException e)
     {
       Thread.currentThread().interrupt();
       return Optional.empty();
+    }
+    finally
+    {
+      if (process != null)
+      {
+        process.destroyForcibly();
+      }
     }
   }
 }
