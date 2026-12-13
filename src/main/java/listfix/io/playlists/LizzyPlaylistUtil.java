@@ -2,7 +2,6 @@ package listfix.io.playlists;
 
 import io.github.borewit.lizzy.playlist.*;
 import io.github.borewit.lizzy.playlist.m3u.M3U;
-import io.github.borewit.lizzy.playlist.m3u.M3U8;
 import listfix.io.FileUtils;
 import listfix.io.filters.SpecificPlaylistFileFilter;
 
@@ -114,21 +113,16 @@ public class LizzyPlaylistUtil
 
   /**
    * Convert a generic playlist to a playlist in the given format.
-   * An M3U playlist which cannot be represented in its text encoding will be written as UTF-8 with a byte order mark.
    */
   public static SpecificPlaylist toSpecificPlaylist(Playlist playlist, PlaylistFormat playlistFormat) throws IOException
   {
-    SpecificPlaylist specificPlaylist = specificPlaylistFactory.getProvider(playlistFormat).toSpecificPlaylist(playlist);
-    if (specificPlaylist instanceof M3U)
-    {
-      ((M3U) specificPlaylist).setUtf8Fallback(true);
-    }
-    return specificPlaylist;
+    return specificPlaylistFactory.getProvider(playlistFormat).toSpecificPlaylist(playlist);
   }
 
   /**
    * Copy the text encoding, and the use of a byte order mark, between playlists of the same text based format.
    * Does nothing if the formats differ, or if the format is not text based.
+   * An M3U8 playlist is always written as UTF-8 without byte order mark, whatever it has been read as.
    */
   public static void copyTextEncoding(SpecificPlaylist source, SpecificPlaylist target)
   {
@@ -137,16 +131,36 @@ public class LizzyPlaylistUtil
       ((M3U) target).setTextEncoding(((M3U) source).getTextEncoding());
       ((M3U) target).setByteOrderMark(((M3U) source).hasByteOrderMark());
     }
-    else if (source instanceof M3U8 && target instanceof M3U8)
-    {
-      ((M3U8) target).setTextEncoding(((M3U8) source).getTextEncoding());
-      ((M3U8) target).setByteOrderMark(((M3U8) source).hasByteOrderMark());
-    }
     else if (source instanceof AbstractTextPlaylist && target != null && source.getClass() == target.getClass())
     {
       ((AbstractTextPlaylist) target).setTextEncoding(((AbstractTextPlaylist) source).getTextEncoding());
       ((AbstractTextPlaylist) target).setByteOrderMark(((AbstractTextPlaylist) source).hasByteOrderMark());
     }
+  }
+
+  /**
+   * Find out if saving a playlist failed because of text which does not fit in the text encoding of the playlist.
+   */
+  public static Optional<UnmappableTextException> findUnmappableText(Throwable failure)
+  {
+    for (Throwable cause = failure; cause != null; cause = cause.getCause())
+    {
+      if (cause instanceof UnmappableTextException)
+      {
+        return Optional.of((UnmappableTextException) cause);
+      }
+    }
+    return Optional.empty();
+  }
+
+  /**
+   * Returns the path of the M3U8 playlist which takes the place of the given playlist: the same name, with another extension.
+   */
+  public static Path toM3u8Path(Path playlistPath)
+  {
+    final String name = playlistPath.getFileName().toString();
+    final int extension = name.lastIndexOf('.');
+    return playlistPath.resolveSibling((extension > 0 ? name.substring(0, extension) : name) + ".m3u8");
   }
 
   public static SpecificPlaylist writeNewPlaylist(Playlist playlist, Path path, PlaylistFormat playlistFormat, OpenOption... options) throws IOException

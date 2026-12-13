@@ -26,9 +26,14 @@ public interface IListFixGui
    */
   void addPlaylistFolder(File folder);
 
-  void savePlaylist(Playlist playlist) throws InterruptedException, IOException, ExecutionException;
+  /**
+   * Saves the playlist. If it does not fit in its text encoding, the user is offered to save it as M3U8.
+   *
+   * @return False if the playlist has not been saved, because the user declined that
+   */
+  boolean savePlaylist(Playlist playlist) throws InterruptedException, IOException, ExecutionException;
 
-  void savePlaylist(Playlist playlist, File saveAsPath, PlaylistFormat format) throws InterruptedException, IOException, ExecutionException;
+  boolean savePlaylist(Playlist playlist, File saveAsPath, PlaylistFormat format) throws InterruptedException, IOException, ExecutionException;
 
   boolean showPlaylistSaveAsDialog(Playlist list);
 

@@ -1,6 +1,7 @@
 package listfix.view;
 
 import io.github.borewit.lizzy.playlist.PlaylistFormat;
+import io.github.borewit.lizzy.playlist.UnmappableTextException;
 import listfix.config.*;
 import listfix.controller.ListFixController;
 import listfix.controller.MediaLibraryOperator;
@@ -1383,6 +1384,11 @@ public final class GUIScreen extends JFrame implements IListFixGui
       }
       catch (InterruptedException | ExecutionException ex)
       {
+        if (isTextEncodingFailure(ex, list.getType()))
+        {
+          offerToSaveAsM3u8(list, list.getPath(), ex);
+          return;
+        }
         _logger.error("Error saving your playlist", ex);
         JOptionPane.showMessageDialog(this, new JTransparentTextArea("Sorry, there was an error saving your playlist.  Please try again, or file a bug report."));
       }
@@ -1430,8 +1436,7 @@ public final class GUIScreen extends JFrame implements IListFixGui
       setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
       try
       {
-        this.savePlaylist(playlist, newPlaylistFile, targetFormat);
-        return true;
+        return this.savePlaylist(playlist, newPlaylistFile, targetFormat);
       }
       catch (CancellationException e)
       {
@@ -1452,18 +1457,18 @@ public final class GUIScreen extends JFrame implements IListFixGui
   }
 
   @Override
-  public void savePlaylist(Playlist playlist) throws InterruptedException, IOException, ExecutionException
+  public boolean savePlaylist(Playlist playlist) throws InterruptedException, IOException, ExecutionException
   {
-    this.savePlaylist(playlist, playlist.getFile(), playlist.getType());
+    return this.savePlaylist(playlist, playlist.getFile(), playlist.getType());
   }
 
   @Override
-  public void savePlaylist(Playlist playlist, File saveAsFile, PlaylistFormat format) throws InterruptedException, IOException, ExecutionException
+  public boolean savePlaylist(Playlist playlist, File saveAsFile, PlaylistFormat format) throws InterruptedException, IOException, ExecutionException
   {
-    this.savePlaylist(playlist, saveAsFile.toPath(), format);
+    return this.savePlaylist(playlist, saveAsFile.toPath(), format);
   }
 
-  public void savePlaylist(Playlist playlist, Path saveAsPath, PlaylistFormat format) throws InterruptedException, IOException, ExecutionException
+  public boolean savePlaylist(Playlist playlist, Path saveAsPath, PlaylistFormat format) throws InterruptedException, IOException, ExecutionException
   {
     final Path originalPlaylistPath = playlist.getPath();
     ProgressWorker<Void, String> worker = new ProgressWorker<>()
@@ -1480,7 +1485,18 @@ public final class GUIScreen extends JFrame implements IListFixGui
     pd.setMessage("Please wait while your playlist is saved to disk.");
     pd.setVisible(true);
 
-    worker.get();
+    try
+    {
+      worker.get();
+    }
+    catch (ExecutionException ex)
+    {
+      if (isTextEncodingFailure(ex, format))
+      {
+        return offerToSaveAsM3u8(playlist, saveAsPath, ex);
+      }
+      throw ex;
+    }
 
     updatePlaylistDirectoryPanel();
 
@@ -1489,6 +1505,87 @@ public final class GUIScreen extends JFrame implements IListFixGui
     history.add(playlist.getFile().getPath());
     history.write();
     updateRecentMenu();
+    return true;
+  }
+
+  /**
+   * Tells if saving failed on text which does not fit in the text encoding of the playlist, while it does fit in an M3U8 playlist.
+   */
+  private static boolean isTextEncodingFailure(Throwable failure, PlaylistFormat format)
+  {
+    return format != PlaylistFormat.m3u8 && LizzyPlaylistUtil.findUnmappableText(failure).isPresent();
+  }
+
+  /**
+   * Explains which text does not fit in the text encoding of the playlist, and offers to save it as M3U8, which is Unicode.
+   *
+   * @param path    File the playlist could not be saved to, which has not been changed
+   * @param failure Failure for which {@link #isTextEncodingFailure} is true
+   * @return True if the playlist has been saved as M3U8
+   */
+  private boolean offerToSaveAsM3u8(Playlist playlist, Path path, Throwable failure)
+  {
+    final UnmappableTextException unmappable = LizzyPlaylistUtil.findUnmappableText(failure).orElseThrow();
+    final Path m3u8Path = LizzyPlaylistUtil.toM3u8Path(path);
+    // This may be the text of the complete playlist, if the failure is not caused by a single track
+    final String text = unmappable.getText().length() > 300 ? unmappable.getText().substring(0, 300) + "..." : unmappable.getText();
+    _logger.info(String.format("Cannot save \"%s\": %s", path, unmappable.getMessage()));
+
+    if (isOpenInOtherTab(playlist, m3u8Path))
+    {
+      // The other tab still has the previous contents of that file, and would overwrite it when it is saved
+      JOptionPane.showMessageDialog(this, new JTransparentTextArea(String.format("\"%s\" has not been saved, because the following text cannot be stored reliably in its text encoding (%s):%n%n%s%n%n"
+            + "It can be saved as M3U8, but \"%s\" is open in another tab. Close that tab first, or use \"Save As\" with another name.",
+          path.getFileName(), unmappable.getTextEncoding(), text, m3u8Path.getFileName())),
+        "Characters Not Supported", JOptionPane.WARNING_MESSAGE);
+      return false;
+    }
+
+    String message = String.format("\"%s\" has not been saved, because the following text cannot be stored reliably in its text encoding (%s):%n%n%s%n%n"
+        + "Do you want to save the playlist as \"%s\" instead, which supports all characters?",
+      path.getFileName(), unmappable.getTextEncoding(), text, m3u8Path.getFileName());
+    if (Files.exists(m3u8Path))
+    {
+      message += String.format("%n%nThat file already exists, and will be overwritten.");
+    }
+    final Object[] options = {"Save as M3U8", "Cancel"};
+    final int choice = JOptionPane.showOptionDialog(this, new JTransparentTextArea(message), "Characters Not Supported",
+      JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[Files.exists(m3u8Path) ? 1 : 0]);
+    if (choice != 0)
+    {
+      return false;
+    }
+    try
+    {
+      return this.savePlaylist(playlist, m3u8Path, PlaylistFormat.m3u8);
+    }
+    catch (InterruptedException | ExecutionException | IOException ex)
+    {
+      _logger.error("Error saving your playlist", ex);
+      JOptionPane.showMessageDialog(this, new JTransparentTextArea("Sorry, there was an error saving your playlist.  Please try again, or file a bug report."));
+      return false;
+    }
+  }
+
+  private boolean isOpenInOtherTab(Playlist playlist, Path path)
+  {
+    return this._playlistTabbedPane.getPlaylistEditors().stream()
+      .map(PlaylistEditCtrl::getPlaylist)
+      .filter(other -> other != playlist)
+      .anyMatch(other -> isSameFile(other.getPath(), path));
+  }
+
+  private static boolean isSameFile(Path path, Path other)
+  {
+    try
+    {
+      return Files.isSameFile(path, other);
+    }
+    catch (IOException e)
+    {
+      // One of them does not exist
+      return path.toAbsolutePath().normalize().equals(other.toAbsolutePath().normalize());
+    }
   }
 
   private void updateMenuItemStatuses()
@@ -1611,6 +1708,15 @@ public final class GUIScreen extends JFrame implements IListFixGui
         }
         catch (ExecutionException ex)
         {
+          if (isTextEncodingFailure(ex, playlist.getType()))
+          {
+            final boolean saved = offerToSaveAsM3u8(playlist, playlist.getPath(), ex);
+            if (saved)
+            {
+              this.cleanupOnTabClose(ctrl);
+            }
+            return saved;
+          }
           _logger.error("Save Error", ex);
           JOptionPane.showMessageDialog(this, ex.getCause(), "Save Error", JOptionPane.ERROR_MESSAGE);
         }

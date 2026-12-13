@@ -25,6 +25,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -59,7 +60,6 @@ public class Playlist
 
   private final List<IPlaylistModifiedListener> _listeners = new ArrayList<>();
 
-  private static final PlaylistFormat defaultPlaylistFormat = PlaylistFormat.m3u;
   private static final String defaultPlaylistExtension = "m3u8";
 
   public static Playlist load(Path playlistPath, IProgressObserver<String> observer, IPlaylistOptions playListOptions) throws IOException
@@ -83,13 +83,14 @@ public class Playlist
 
   public static Playlist makeTemporaryPlaylist(IPlaylistOptions playListOptions, io.github.borewit.lizzy.playlist.Playlist playlist) throws IOException
   {
-    String extension = LizzyPlaylistUtil.getPreferredExtensionFor(defaultPlaylistFormat);
+    final PlaylistFormat format = getTemporaryPlaylistFormat(playlist);
+    String extension = LizzyPlaylistUtil.getPreferredExtensionFor(format);
 
     // Create temporary file
     Path tempFile = Files.createTempFile("yay", extension);
 
     // Generate empty playlist file, which will be deleted upon exiting application
-    SpecificPlaylist specificPlaylist = LizzyPlaylistUtil.writeNewPlaylist(playlist, tempFile, defaultPlaylistFormat,
+    SpecificPlaylist specificPlaylist = LizzyPlaylistUtil.writeNewPlaylist(playlist, tempFile, format,
       StandardOpenOption.DELETE_ON_CLOSE);
 
     Playlist newPlaylist = new Playlist(tempFile, playListOptions, specificPlaylist);
@@ -97,6 +98,23 @@ public class Playlist
     newPlaylist.refreshStatus();
     newPlaylist.quickSave();
     return newPlaylist;
+  }
+
+  /**
+   * A temporary playlist is opened with the player the system has associated with its extension.
+   * There is not always one for M3U8, so that is only used if the playlist does not fit in the text encoding of M3U.
+   */
+  private static PlaylistFormat getTemporaryPlaylistFormat(io.github.borewit.lizzy.playlist.Playlist playlist) throws IOException
+  {
+    try
+    {
+      LizzyPlaylistUtil.toSpecificPlaylist(playlist, PlaylistFormat.m3u).writeTo(OutputStream.nullOutputStream());
+      return PlaylistFormat.m3u;
+    }
+    catch (UnmappableTextException e)
+    {
+      return PlaylistFormat.m3u8;
+    }
   }
 
   public static Playlist makeNewPersistentPlaylist(String extension, IPlaylistOptions playListOptions) throws IOException, PlaylistProviderNotFoundException
@@ -959,8 +977,18 @@ public class Playlist
   {
     // 2014.12.08 - JCaron - Need to make this assignment,
     // so we can determine relativity correctly when saving out entries.
+    final Path previousPath = this.playlistPath;
     setPath(destination);
-    this.save(format, observer);
+    try
+    {
+      this.save(format, observer);
+    }
+    catch (Exception e)
+    {
+      // Nothing has been saved to the destination, the playlist still is the one it was
+      setPath(previousPath);
+      throw e;
+    }
   }
 
   /**
@@ -988,6 +1016,21 @@ public class Playlist
     SpecificPlaylist newSpecificPlaylist = LizzyPlaylistUtil.toSpecificPlaylist(playlist, format);
     LizzyPlaylistUtil.copyTextEncoding(this.specificPlaylist, newSpecificPlaylist);
     this.specificPlaylist = newSpecificPlaylist;
+  }
+
+  /**
+   * Remembers the location of an entry, which is changed when the playlist is saved.
+   *
+   * @return Restores the location
+   */
+  private static Runnable restoreLocation(FilePlaylistEntry entry)
+  {
+    final Path trackPath = entry.trackPath;
+    final String location = entry.getMedia().getSource().toString();
+    return () -> {
+      entry.trackPath = trackPath;
+      entry.getMedia().getSource().setURL(location);
+    };
   }
 
   private Path normalizeTrackPath(Path trackPath)
@@ -1019,8 +1062,10 @@ public class Playlist
   public final void save(PlaylistFormat format, IProgressObserver<String> observer) throws IOException
   {
     final SpecificPlaylist previousSpecificPlaylist = this.specificPlaylist;
-    final boolean sameFormat = this.getType() == format;
-    this.syncEntriesToSpecificPlaylist(format);
+    final List<Runnable> restoreLocations = this._entries.stream()
+      .filter(entry -> !entry.isURL())
+      .map(entry -> restoreLocation((FilePlaylistEntry) entry))
+      .collect(Collectors.toList());
     _logger.info(String.format("Writing playlist to %s", this.playlistPath));
     // avoid resetting total if part of batch operation
 
@@ -1028,6 +1073,7 @@ public class Playlist
     long currentFileSize = Files.isRegularFile(this.playlistPath) ? Files.size(this.playlistPath) : this._entries.size() * 65L;
     try
     {
+      this.syncEntriesToSpecificPlaylist(format);
       // Opening the file empties it, so first make sure that the playlist can be written
       ByteArrayOutputStream buffer = new ByteArrayOutputStream();
       this.specificPlaylist.writeTo(observer == null ? buffer : new ObservableOutputStream(buffer, currentFileSize, observer));
@@ -1035,11 +1081,10 @@ public class Playlist
     }
     catch (Exception e)
     {
-      if (sameFormat)
-      {
-        // Writing may have changed the text encoding to UTF-8, while the file still has the previous text encoding
-        this.specificPlaylist = previousSpecificPlaylist;
-      }
+      // The file still has the previous format and text encoding
+      this.specificPlaylist = previousSpecificPlaylist;
+      // The locations may have been made relative to, or resolved against, a path the playlist is not saved to
+      restoreLocations.forEach(Runnable::run);
       throw new IOException(String.format("Failed to save \"%s\"", this.playlistPath), e);
     }
 
