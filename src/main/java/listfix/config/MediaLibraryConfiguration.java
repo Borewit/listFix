@@ -6,7 +6,6 @@ import listfix.io.FileUtils;
 import listfix.io.UNCFile;
 import listfix.json.JsonMediaLibrary;
 
-import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -53,9 +52,13 @@ public class MediaLibraryConfiguration extends JsonConfigFile<JsonMediaLibrary>
       }
       else
       {
-        // Remove the folders and files located in dir, a sibling like "Music2" is not located in "Music"
-        this.jsonPojo.getNestedDirectories().removeIf(mediaLibDir -> FileUtils.isInDirectory(mediaLibDir, dir, false));
-        this.jsonPojo.getNestedMediaFiles().removeIf(mediaLibFile -> FileUtils.isInDirectory(mediaLibFile, dir, false));
+        this.removeCachedPaths(dir);
+        // The cached paths of a mapped drive may be UNC paths
+        final String uncPath = new UNCFile(dir).getUNCPath();
+        if (uncPath != null)
+        {
+          this.removeCachedPaths(uncPath);
+        }
       }
       this.writeOnBackground();
     }
@@ -65,15 +68,13 @@ public class MediaLibraryConfiguration extends JsonConfigFile<JsonMediaLibrary>
     }
   }
 
-  public void cleanNonExistingMediaDirectories() throws MediaDirNotFoundException
+  /**
+   * Removes the folders and files located in a directory, a sibling like "Music2" is not located in "Music".
+   */
+  private void removeCachedPaths(String directory)
   {
-    for (String dir : new ArrayList<>(this.jsonPojo.getMediaDirectories()))
-    {
-      if (!new File(dir).exists())
-      {
-        this.removeMediaDir(dir);
-      }
-    }
+    this.jsonPojo.getNestedDirectories().removeIf(path -> FileUtils.isInDirectory(path, directory, false));
+    this.jsonPojo.getNestedMediaFiles().removeIf(path -> FileUtils.isInDirectory(path, directory, false));
   }
 
   static void normalizeFileSetToUNC(Set<String> paths)

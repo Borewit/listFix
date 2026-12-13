@@ -640,7 +640,7 @@ public class Playlist
     final long start = System.currentTimeMillis();
 
     // Index the media library once, instead of searching through it for each entry
-    final MediaFileIndex index = new MediaFileIndex(mediaLibrary.getNestedMediaFiles());
+    final MediaFileIndex index = new MediaFileIndex(mediaLibrary.findAvailableMediaFiles());
 
     final Predicate<PlaylistEntry> repairEntry = entry -> {
       if (progress.getCancelled())
@@ -716,7 +716,7 @@ public class Playlist
    */
   public void batchRepair(IMediaLibrary dirLists, IProgressObserver<String> observer)
   {
-    this.batchRepair(new MediaFileIndex(dirLists.getNestedMediaFiles()), dirLists, observer);
+    this.batchRepair(new MediaFileIndex(dirLists.findAvailableMediaFiles()), dirLists, observer);
   }
 
   /**

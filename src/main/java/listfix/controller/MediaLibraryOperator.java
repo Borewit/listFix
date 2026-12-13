@@ -1,14 +1,19 @@
 package listfix.controller;
 
+import listfix.config.AvailableMediaDirectories;
 import listfix.config.MediaLibraryConfiguration;
 import listfix.io.DirectoryScanner;
+import listfix.json.JsonMediaLibrary;
 import listfix.view.support.ProgressWorker;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 public class MediaLibraryOperator
 {
@@ -35,6 +40,17 @@ public class MediaLibraryOperator
     this.refresh();
   }
 
+  /**
+   * Returns the cached paths which could not be scanned, because their media directory is not available.
+   */
+  private List<String> getUnavailable(Collection<String> cachedPaths)
+  {
+    final AvailableMediaDirectories available = new AvailableMediaDirectories(this.mediaLibraryConfiguration.getConfig().getMediaDirectories());
+    return cachedPaths.stream()
+      .filter(path -> !available.contains(path))
+      .collect(Collectors.toCollection(ArrayList::new));
+  }
+
   private static void replaceSetValues(Set<String> set, Collection<String> newValues)
   {
     set.clear();
@@ -45,6 +61,7 @@ public class MediaLibraryOperator
   /**
    * Rescans the media directories, and replaces the cached nested directories and media files with the result.
    * The result is converted to UNC paths if the application is configured to use UNC paths for mapped drives.
+   * The cached directories and files of a media directory which is not available, like a drive which is not connected, are kept.
    */
   public void refresh()
   {
@@ -53,8 +70,13 @@ public class MediaLibraryOperator
     if (!_observer.getCancelled())
     {
       _observer.setMessage("Finishing...");
-      replaceSetValues(this.mediaLibraryConfiguration.getConfig().getNestedDirectories(), ds.getDirectoryList());
-      replaceSetValues(this.mediaLibraryConfiguration.getConfig().getNestedMediaFiles(), ds.getFileList());
+      final JsonMediaLibrary library = this.mediaLibraryConfiguration.getConfig();
+      final List<String> nestedDirectories = getUnavailable(library.getNestedDirectories());
+      nestedDirectories.addAll(ds.getDirectoryList());
+      final List<String> nestedMediaFiles = getUnavailable(library.getNestedMediaFiles());
+      nestedMediaFiles.addAll(ds.getFileList());
+      replaceSetValues(library.getNestedDirectories(), nestedDirectories);
+      replaceSetValues(library.getNestedMediaFiles(), nestedMediaFiles);
       if (this.alwaysUseUNCPaths)
       {
         // The scan follows the media directories as configured, which may be on a mapped drive

@@ -118,4 +118,80 @@ public class MediaLibraryOperatorTests
     assertEquals(Set.of(this.mediaDir.toString()), library().getNestedDirectories());
     assertEquals(Set.of(track.toString()), library().getNestedMediaFiles());
   }
+
+  /**
+   * A media directory on a drive which is not connected.
+   */
+  @Test
+  public void refreshKeepsFilesOfUnavailableDirectory() throws IOException
+  {
+    Path online = Files.createDirectory(this.mediaDir.resolve("online"));
+    Path offline = Files.createDirectory(this.mediaDir.resolve("offline"));
+    Path removedTrack = Files.createFile(online.resolve("removed.mp3"));
+    Path offlineAlbum = Files.createDirectory(offline.resolve("Album"));
+    Path offlineTrack = Files.createFile(offlineAlbum.resolve("track01.mp3"));
+    this.operator.addDirectory(online.toString());
+    this.operator.addDirectory(offline.toString());
+
+    Path disconnected = Files.move(offline, this.mediaDir.resolve("disconnected"));
+    Files.delete(removedTrack);
+    Path newTrack = Files.createFile(online.resolve("new.mp3"));
+    this.operator.refresh();
+
+    assertEquals(Set.of(online.toString(), offline.toString()), library().getMediaDirectories());
+    assertEquals(Set.of(online.toString(), offline.toString(), offlineAlbum.toString()), library().getNestedDirectories());
+    assertEquals(Set.of(newTrack.toString(), offlineTrack.toString()), library().getNestedMediaFiles());
+
+    // Connected again, with other contents
+    Files.move(disconnected, offline);
+    Files.delete(offlineTrack);
+    this.operator.refresh();
+
+    assertEquals(Set.of(newTrack.toString()), library().getNestedMediaFiles());
+  }
+
+  @Test
+  public void addDirectoryKeepsFilesOfUnavailableDirectory() throws IOException
+  {
+    Path online = Files.createDirectory(this.mediaDir.resolve("online"));
+    Path offline = Files.createDirectory(this.mediaDir.resolve("offline"));
+    Path offlineTrack = Files.createFile(offline.resolve("track01.mp3"));
+    this.operator.addDirectory(offline.toString());
+    Files.move(offline, this.mediaDir.resolve("disconnected"));
+
+    this.operator.addDirectory(online.toString());
+
+    assertEquals(Set.of(offlineTrack.toString()), library().getNestedMediaFiles());
+  }
+
+  /**
+   * With UNC paths enabled, the files of a mapped drive are listed with a UNC path.
+   */
+  @Test
+  public void refreshKeepsUncPathsOfUnavailableMappedDrive()
+  {
+    final String track = "\\\\server\\music\\track01.mp3";
+    library().getMediaDirectories().add("Z:\\not connected");
+    library().getNestedMediaFiles().add(track);
+
+    makeOperator(true).refresh();
+
+    assertEquals(Set.of(track), library().getNestedMediaFiles());
+  }
+
+  @Test
+  public void findsOnlyFilesOfAvailableDirectories() throws IOException
+  {
+    Path online = Files.createDirectory(this.mediaDir.resolve("online"));
+    Path offline = Files.createDirectory(this.mediaDir.resolve("offline"));
+    Path onlineTrack = Files.createFile(online.resolve("track01.mp3"));
+    Path offlineTrack = Files.createFile(offline.resolve("track01.mp3"));
+    this.operator.addDirectory(online.toString());
+    this.operator.addDirectory(offline.toString());
+    assertEquals(Set.of(onlineTrack.toString(), offlineTrack.toString()), library().findAvailableMediaFiles());
+
+    Files.move(offline, this.mediaDir.resolve("disconnected"));
+
+    assertEquals(Set.of(onlineTrack.toString()), library().findAvailableMediaFiles());
+  }
 }

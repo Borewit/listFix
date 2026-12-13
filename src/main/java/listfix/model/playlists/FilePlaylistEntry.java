@@ -198,14 +198,15 @@ public class FilePlaylistEntry extends PlaylistEntry
   /**
    * Searches the media library for a file with the file name of this entry, and points this entry to it.
    *
-   * @return True if a file with this file name was found
+   * @return True if an existing file with this file name was found
    */
   public boolean findNewLocation(MediaFileIndex index, boolean caseInsensitiveExactMatching, boolean useRelativePath)
   {
     String trimmedFileName = this.getTrackFileName().trim();
     boolean caseSensitiveMatching = !isWindows && !caseInsensitiveExactMatching;
     String fileSearchResult = index.find(trimmedFileName, caseSensitiveMatching);
-    if (fileSearchResult != null)
+    // The media library may be outdated, do not replace the location by another one which does not exist
+    if (fileSearchResult != null && Files.exists(Path.of(fileSearchResult)))
     {
       this.trackPath = Path.of(fileSearchResult);
       if (useRelativePath)

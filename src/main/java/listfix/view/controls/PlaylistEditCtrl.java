@@ -410,7 +410,6 @@ public class PlaylistEditCtrl extends JPanel
 
   private void findClosestMatches()
   {
-    final Collection<String> libraryFiles = this.getMediaLibrary().getNestedMediaFiles();
     ProgressWorker<List<BatchMatchItem>, String> worker = new ProgressWorker<>()
     {
       @Override
@@ -422,7 +421,7 @@ public class PlaylistEditCtrl extends JPanel
         {
           rowList.add(_uiTable.convertRowIndexToModel(x));
         }
-        return playlist.findClosestMatchesForSelectedEntries(rowList, libraryFiles, this);
+        return playlist.findClosestMatchesForSelectedEntries(rowList, getMediaLibrary().findAvailableMediaFiles(), this);
       }
     };
     this.findClosestMatches(worker);
@@ -433,13 +432,12 @@ public class PlaylistEditCtrl extends JPanel
    */
   public boolean bulkFindClosestMatches()
   {
-    final Collection<String> libraryFiles = listFixGui.getApplicationConfiguration().getMediaLibrary().getNestedMediaFiles();
     ProgressWorker<List<BatchMatchItem>, String> worker = new ProgressWorker<>()
     {
       @Override
       protected List<BatchMatchItem> doInBackground()
       {
-        return playlist.findClosestMatches(libraryFiles, this);
+        return playlist.findClosestMatches(getMediaLibrary().findAvailableMediaFiles(), this);
       }
     };
     this.findClosestMatches(worker);
