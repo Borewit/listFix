@@ -108,7 +108,7 @@ public class BatchRepair
   public void performExactMatchRepair(IDualProgressObserver<String> observer, IPlaylistOptions filePathOptions)
   {
     // Index the media library once for all playlists
-    final MediaFileIndex index = new MediaFileIndex(this.mediaLibrary.getNestedMediaFiles());
+    final MediaFileIndex index = new MediaFileIndex(this.mediaLibrary.findAvailableMediaFiles());
     this.performRepair(observer, filePathOptions, (item, list, task) -> {
       list.batchRepair(index, this.mediaLibrary, task);
     });
@@ -122,7 +122,7 @@ public class BatchRepair
   public void performClosestMatchRepair(IDualProgressObserver<String> observer, IPlaylistOptions filePathOptions)
   {
     // Index the media library once for all playlists
-    final ClosestMatchIndex index = new ClosestMatchIndex(this.mediaLibrary.getNestedMediaFiles(), filePathOptions);
+    final ClosestMatchIndex index = new ClosestMatchIndex(this.mediaLibrary.findAvailableMediaFiles(), filePathOptions);
     this.performRepair(observer, filePathOptions, (item, list, progressObserver) -> {
       item.setClosestMatches(list.findClosestMatches(index, progressObserver));
     });

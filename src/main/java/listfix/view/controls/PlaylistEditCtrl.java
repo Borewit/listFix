@@ -407,7 +407,7 @@ public class PlaylistEditCtrl extends JPanel
 
   private void findClosestMatches()
   {
-    final Collection<String> libraryFiles = this.getMediaLibrary().getNestedMediaFiles();
+    final Collection<String> libraryFiles = this.getMediaLibrary().findAvailableMediaFiles();
     ProgressWorker<List<BatchMatchItem>, String> worker = new ProgressWorker<>()
     {
       @Override
@@ -430,7 +430,7 @@ public class PlaylistEditCtrl extends JPanel
    */
   public boolean bulkFindClosestMatches()
   {
-    final Collection<String> libraryFiles = listFixGui.getApplicationConfiguration().getMediaLibrary().getNestedMediaFiles();
+    final Collection<String> libraryFiles = listFixGui.getApplicationConfiguration().getMediaLibrary().findAvailableMediaFiles();
     ProgressWorker<List<BatchMatchItem>, String> worker = new ProgressWorker<>()
     {
       @Override

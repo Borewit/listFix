@@ -6,7 +6,6 @@ import listfix.io.FileUtils;
 import listfix.io.UNCFile;
 import listfix.json.JsonMediaLibrary;
 
-import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -62,17 +61,6 @@ public class MediaLibraryConfiguration extends JsonConfigFile<JsonMediaLibrary>
     else
     {
       throw new MediaDirNotFoundException(dir + " was not in the media directory list.");
-    }
-  }
-
-  public void cleanNonExistingMediaDirectories() throws MediaDirNotFoundException
-  {
-    for (String dir : new ArrayList<>(this.jsonPojo.getMediaDirectories()))
-    {
-      if (!new File(dir).exists())
-      {
-        this.removeMediaDir(dir);
-      }
     }
   }
 

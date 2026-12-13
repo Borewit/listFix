@@ -44,8 +44,6 @@ public final class ListFixController implements IApplicationConfiguration
       this.history = new PlaylistHistory(this.applicationOptionsConfiguration.getConfig().getMaxPlaylistHistoryEntries());
       this.history.load();
 
-      mediaLibraryConfiguration.cleanNonExistingMediaDirectories();
-
       showMediaDirWindow = this.getMediaLibrary().getNestedDirectories().isEmpty();
     }
     catch (Exception e)
