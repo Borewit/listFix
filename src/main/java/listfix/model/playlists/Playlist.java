@@ -183,7 +183,7 @@ public class Playlist
 
   private FilePlaylistEntry makeEntry(Path trackPath)
   {
-    return new FilePlaylistEntry(this, new Media(new Content(normalizeTrackPath(trackPath).toString())));
+    return new FilePlaylistEntry(this, new Media(new Content(normalizeTrackPath(trackPath, getPlaylistDirectory()).toString())));
   }
 
   private void loadPlaylistEntries(List<PlaylistEntry> playlistEntries, Path playlistPath, IProgressObserver<String> observer) throws IOException
@@ -329,9 +329,7 @@ public class Playlist
       String srcUri;
       if (entry instanceof FilePlaylistEntry)
       {
-        // Normalize to absolute path
-        Path trackPath = ((FilePlaylistEntry) entry).trackPath;
-        srcUri = trackPath.isAbsolute() ? trackPath.toString() : this.playlistPath.getParent().resolve(trackPath).toString();
+        srcUri = ((FilePlaylistEntry) entry).getAbsolutePath().toString();
       }
       else
       {
@@ -1026,7 +1024,9 @@ public class Playlist
       else
       {
         FilePlaylistEntry fileEntry = (FilePlaylistEntry) entry;
-        fileEntry.trackPath = normalizeTrackPath(fileEntry.trackPath);
+        // The entry may be relative to another folder, if the playlist is saved to another folder, or if it was inserted from another playlist
+        fileEntry.trackPath = normalizeTrackPath(fileEntry.trackPath, getDirectory(fileEntry.playlistPath));
+        fileEntry.playlistPath = this.playlistPath;
         fileEntry.syncMedia(getPlaylistDirectory(), format, sameFormat);
       }
       sequence.addComponent(media);
@@ -1044,10 +1044,12 @@ public class Playlist
   private static Runnable restoreLocation(FilePlaylistEntry entry)
   {
     final Path trackPath = entry.trackPath;
+    final Path playlistPath = entry.playlistPath;
     final String location = entry.getMedia().getSource().toString();
     final boolean uriNotation = entry.uriNotation;
     return () -> {
       entry.trackPath = trackPath;
+      entry.playlistPath = playlistPath;
       entry.uriNotation = uriNotation;
       entry.getMedia().getSource().setURL(location);
     };
@@ -1058,35 +1060,41 @@ public class Playlist
    */
   private Path getPlaylistDirectory()
   {
-    final Path path = this.playlistPath.isAbsolute() ? this.playlistPath : this.playlistPath.toAbsolutePath().normalize();
+    return getDirectory(this.playlistPath);
+  }
+
+  private static Path getDirectory(Path playlistPath)
+  {
+    final Path path = playlistPath.isAbsolute() ? playlistPath : playlistPath.toAbsolutePath().normalize();
     return path.getParent();
   }
 
-  private Path normalizeTrackPath(Path trackPath)
+  /**
+   * Makes the path of a track relative to this playlist, or absolute, depending on the options.
+   *
+   * @param directory The folder the path is relative to, if it is a relative path
+   */
+  private Path normalizeTrackPath(Path trackPath, Path directory)
   {
     final Path playlistDirectory = getPlaylistDirectory();
-    if (this.playListOptions.getSavePlaylistsWithRelativePaths())
+    final boolean relativePaths = this.playListOptions.getSavePlaylistsWithRelativePaths();
+    if (relativePaths && !trackPath.isAbsolute() && Objects.equals(directory, playlistDirectory))
     {
-      if (trackPath.isAbsolute() && playlistDirectory != null)
-      {
-        try
-        {
-          return playlistDirectory.relativize(trackPath);
-        }
-        catch (IllegalArgumentException ignore) {
-          // Maybe thrown if the track and playlist have no common root
-        }
-      }
       return trackPath;
     }
-    else
+    final Path absolutePath = trackPath.isAbsolute() || directory == null ? trackPath : directory.resolve(trackPath);
+    if (relativePaths && absolutePath.isAbsolute() && playlistDirectory != null)
     {
-      if (!trackPath.isAbsolute() && playlistDirectory != null)
+      try
       {
-        return playlistDirectory.resolve(trackPath);
+        return playlistDirectory.relativize(trackPath.isAbsolute() ? trackPath : absolutePath.normalize());
       }
-      return trackPath;
+      catch (IllegalArgumentException ignore)
+      {
+        // Maybe thrown if the track and playlist have no common root
+      }
     }
+    return absolutePath;
   }
 
   public final void save(PlaylistFormat format, IProgressObserver<String> observer) throws IOException
