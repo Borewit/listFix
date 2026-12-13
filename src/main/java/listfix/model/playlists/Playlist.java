@@ -2,10 +2,12 @@ package listfix.model.playlists;
 
 import io.github.borewit.lizzy.content.Content;
 import io.github.borewit.lizzy.playlist.*;
+import io.github.borewit.lizzy.playlist.m3u.Resource;
 import listfix.config.IMediaLibrary;
 import listfix.io.FileUtils;
 import listfix.io.IPlaylistOptions;
 import listfix.io.playlists.LizzyPlaylistUtil;
+import listfix.io.playlists.M3uMetadata;
 import listfix.model.BatchMatchItem;
 import listfix.util.WorkerPool;
 import listfix.io.progress.ObservableInputStream;
@@ -143,7 +145,7 @@ public class Playlist
     this.specificPlaylist = playlist;
     this.isUnsaved = true;
     this.isModified = false;
-    toPlaylistEntries(this._entries, playlist.toPlaylist().getRootSequence());
+    addPlaylistEntries(this._entries, playlist);
     refreshStatus();
   }
 
@@ -160,7 +162,7 @@ public class Playlist
         if (LizzyPlaylistUtil.isPlaylist(trackPath))
         {
           // playlist file
-          loadPlaylistEntries(ents, trackPath, null); // ToDo: nest observable
+          ents.addAll(load(trackPath, null, this.playListOptions).getEntries()); // ToDo: nest observable
         }
         else
         {
@@ -200,7 +202,7 @@ public class Playlist
           this.specificPlaylist = specificPlaylistProvider.readFrom(observableInputStream);
           if (this.specificPlaylist != null)
           {
-            toPlaylistEntries(playlistEntries, this.specificPlaylist.toPlaylist().getRootSequence());
+            addPlaylistEntries(playlistEntries, this.specificPlaylist);
             break;
           }
         }
@@ -210,6 +212,22 @@ public class Playlist
         }
       }
     }
+  }
+
+  private void addPlaylistEntries(List<PlaylistEntry> playlistEntries, SpecificPlaylist playlist)
+  {
+    final List<PlaylistEntry> newEntries = new ArrayList<>();
+    toPlaylistEntries(newEntries, playlist.toPlaylist().getRootSequence());
+
+    final List<Resource> tracks = M3uMetadata.getTracks(playlist);
+    if (tracks.size() == newEntries.size())
+    {
+      for (int i = 0; i < tracks.size(); i++)
+      {
+        newEntries.get(i).m3uTrack = tracks.get(i);
+      }
+    }
+    playlistEntries.addAll(newEntries);
   }
 
   /**
@@ -1009,6 +1027,7 @@ public class Playlist
   /**
    * Sync all changes to this.specificPlaylist.
    * The text encoding of the playlist is kept, unless it is converted to another format.
+   * The titles and other metadata of an M3U playlist are kept, also if it is converted to M3U8 or the other way around.
    */
   protected void syncEntriesToSpecificPlaylist(PlaylistFormat format) throws IOException
   {
@@ -1033,6 +1052,7 @@ public class Playlist
     });
     SpecificPlaylist newSpecificPlaylist = LizzyPlaylistUtil.toSpecificPlaylist(playlist, format);
     LizzyPlaylistUtil.copyTextEncoding(this.specificPlaylist, newSpecificPlaylist);
+    M3uMetadata.copy(this.specificPlaylist, newSpecificPlaylist, this._entries.stream().map(entry -> entry.m3uTrack).collect(Collectors.toList()));
     this.specificPlaylist = newSpecificPlaylist;
   }
 

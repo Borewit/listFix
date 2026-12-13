@@ -2,6 +2,7 @@ package listfix.model.playlists;
 
 import io.github.borewit.lizzy.content.Content;
 import io.github.borewit.lizzy.playlist.Media;
+import io.github.borewit.lizzy.playlist.m3u.Resource;
 import listfix.model.enums.PlaylistEntryStatus;
 
 import java.net.URI;
@@ -27,6 +28,11 @@ public abstract class PlaylistEntry implements Cloneable
   protected final Playlist playlist;
   protected final Media media;
 
+  /**
+   * The track this entry was read from, with its title and other metadata. Null if it was not read from an M3U or M3U8 playlist.
+   */
+  Resource m3uTrack;
+
 
   /**
    * Returns the _status.
@@ -47,6 +53,7 @@ public abstract class PlaylistEntry implements Cloneable
   protected void copyTo(PlaylistEntry target)
   {
     target._status = this._status;
+    target.m3uTrack = this.m3uTrack;
   }
 
   public void markFixedIfFound()
