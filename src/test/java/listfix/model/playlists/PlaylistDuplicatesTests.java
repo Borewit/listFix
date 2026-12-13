@@ -72,4 +72,38 @@ public class PlaylistDuplicatesTests
     assertEquals(playlist.get(0), playlist.get(1));
     assertEquals(playlist.get(0).hashCode(), playlist.get(1).hashCode());
   }
+
+  @Test
+  public void comparesNormalizedAbsolutePath() throws IOException
+  {
+    String folder = this.tempDir.toAbsolutePath().toString();
+    String separator = this.tempDir.getFileSystem().getSeparator();
+    Playlist playlist = load(
+      String.join(separator, folder, "album1", "01.mp3"),
+      String.join(separator, folder, ".", "album1", "01.mp3"),
+      String.join(separator, folder, "album2", "..", "album1", "01.mp3"),
+      String.join(separator, folder, "album2", "01.mp3"));
+
+    assertEquals(2, playlist.removeDuplicates());
+  }
+
+  @Test
+  public void playlistOpenedWithRelativePath() throws IOException
+  {
+    // Relative to the working directory, which has to be on the same drive
+    Path folder = Files.createTempDirectory(Files.createDirectories(Path.of("build", "tmp")), "duplicates");
+    Path path = folder.resolve("list.m3u8");
+    try
+    {
+      Files.write(path, List.of("01.mp3", folder.resolve("01.mp3").toAbsolutePath().toString()));
+      Playlist playlist = Playlist.load(path, null, PlaylistClosestMatchTests.playlistOptions);
+
+      assertEquals(1, playlist.removeDuplicates());
+    }
+    finally
+    {
+      Files.deleteIfExists(path);
+      Files.deleteIfExists(folder);
+    }
+  }
 }

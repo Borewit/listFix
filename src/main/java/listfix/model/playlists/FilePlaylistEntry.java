@@ -312,12 +312,20 @@ public class FilePlaylistEntry extends PlaylistEntry
   public boolean equals(Object other)
   {
     return other instanceof FilePlaylistEntry &&
-      this.getAbsolutePath().equals(((FilePlaylistEntry) other).getAbsolutePath());
+      this.getIdentity().equals(((FilePlaylistEntry) other).getIdentity());
   }
 
   @Override
   public int hashCode()
   {
-    return this.getAbsolutePath().hashCode();
+    return this.getIdentity().hashCode();
+  }
+
+  /**
+   * The same for each notation of the path of a file.
+   */
+  private Path getIdentity()
+  {
+    return this.getAbsolutePath().toAbsolutePath().normalize();
   }
 }
