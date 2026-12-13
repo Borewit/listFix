@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -167,5 +168,22 @@ public class PlaylistRelativePathTests
     playlist.save(playlist.getType(), null);
 
     assertEquals(path, Files.readString(this.source).trim());
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  public void repairsTrackOfAddedPlaylist(boolean relativePaths) throws IOException
+  {
+    Files.writeString(this.source, "gone/a.mp3");
+    Files.writeString(this.target, "");
+    Playlist playlist = load(this.target, relativePaths);
+    playlist.add(List.of(this.source), null);
+    FilePlaylistEntry entry = (FilePlaylistEntry) playlist.get(0);
+    assertFalse(entry.isFound());
+
+    assertTrue(entry.findNewLocation(new MediaFileIndex(List.of(this.track.toString())), false, relativePaths));
+    playlist.save(playlist.getType(), null);
+
+    assertSaved(this.target, relativePaths);
   }
 }
