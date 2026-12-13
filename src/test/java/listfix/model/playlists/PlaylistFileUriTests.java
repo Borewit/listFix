@@ -236,6 +236,22 @@ public class PlaylistFileUriTests
     }
   }
 
+  @ParameterizedTest
+  @EnumSource(value = PlaylistFormat.class, names = {"pls", "rss", "atom"})
+  @DisabledOnOs(OS.WINDOWS)
+  public void convertsPlaylistWithRelativePath(PlaylistFormat format) throws Exception
+  {
+    this.track = Files.createFile(this.track.resolveSibling("a\\b.mp3"));
+    this.uri = this.track.toUri().toASCIIString();
+    Path directory = Path.of("").toAbsolutePath().relativize(this.tempDir.toAbsolutePath());
+    write("m3u8", "file:music/a%5Cb.mp3");
+    Playlist playlist = load(directory.resolve("list.m3u8"), true);
+
+    playlist.saveAs(directory.resolve("converted." + format), format, null);
+
+    assertTrue(Files.readString(this.tempDir.resolve("converted." + format)).contains(this.uri));
+  }
+
   /**
    * A player may not encode a hash or a question mark, which are no part of the path of a valid URI.
    */

@@ -127,7 +127,7 @@ public class FilePlaylistEntry extends PlaylistEntry
     final boolean needsUri = uriOnly || !isWindows && path.toString().indexOf('\\') >= 0;
     if (needsUri && !path.isAbsolute() && playlistDirectory != null)
     {
-      path = playlistDirectory.resolve(path).normalize();
+      path = playlistDirectory.toAbsolutePath().resolve(path).normalize();
     }
     if ((this.uriNotation || needsUri) && path.isAbsolute())
     {
