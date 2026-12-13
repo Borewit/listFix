@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import java.io.File;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -68,5 +70,16 @@ public class MediaFileIndexTests
   public void emptyMediaLibrary()
   {
     assertNull(new MediaFileIndex(List.of()).find("track.mp3", false));
+  }
+
+  @Test
+  public void containsPath()
+  {
+    MediaFileIndex index = new MediaFileIndex(List.of("\\\\server\\music\\album2\\01.mp3"));
+
+    assertTrue(index.contains("\\\\server\\music\\album2\\01.mp3", true));
+    assertFalse(index.contains("\\\\SERVER\\Music\\album2\\01.mp3", true));
+    assertTrue(index.contains("\\\\SERVER\\Music\\album2\\01.mp3", false));
+    assertFalse(index.contains("\\\\server\\music\\album1\\01.mp3", false));
   }
 }
