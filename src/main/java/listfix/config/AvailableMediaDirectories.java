@@ -7,6 +7,7 @@ import java.io.File;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 /**
  * The media directories which exist at the moment. The one of a drive which is not connected is not available.
@@ -18,6 +19,14 @@ public final class AvailableMediaDirectories
 
   public AvailableMediaDirectories(Collection<String> mediaDirectories)
   {
+    this(mediaDirectories, directory -> new UNCFile(directory).getUNCPath());
+  }
+
+  /**
+   * @param toUncPath Converts a path to a UNC path, returns null if that is not possible
+   */
+  AvailableMediaDirectories(Collection<String> mediaDirectories, UnaryOperator<String> toUncPath)
+  {
     boolean allAvailable = true;
     for (String directory : mediaDirectories)
     {
@@ -25,7 +34,11 @@ public final class AvailableMediaDirectories
       {
         this.directories.add(directory);
         // The cached paths of a mapped drive may be UNC paths
-        this.directories.add(new UNCFile(directory).getUNCPath());
+        final String uncPath = toUncPath.apply(directory);
+        if (uncPath != null)
+        {
+          this.directories.add(uncPath);
+        }
       }
       else
       {

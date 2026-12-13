@@ -52,9 +52,13 @@ public class MediaLibraryConfiguration extends JsonConfigFile<JsonMediaLibrary>
       }
       else
       {
-        // Remove the folders and files located in dir, a sibling like "Music2" is not located in "Music"
-        this.jsonPojo.getNestedDirectories().removeIf(mediaLibDir -> FileUtils.isInDirectory(mediaLibDir, dir, false));
-        this.jsonPojo.getNestedMediaFiles().removeIf(mediaLibFile -> FileUtils.isInDirectory(mediaLibFile, dir, false));
+        this.removeCachedPaths(dir);
+        // The cached paths of a mapped drive may be UNC paths
+        final String uncPath = new UNCFile(dir).getUNCPath();
+        if (uncPath != null)
+        {
+          this.removeCachedPaths(uncPath);
+        }
       }
       this.writeOnBackground();
     }
@@ -62,6 +66,15 @@ public class MediaLibraryConfiguration extends JsonConfigFile<JsonMediaLibrary>
     {
       throw new MediaDirNotFoundException(dir + " was not in the media directory list.");
     }
+  }
+
+  /**
+   * Removes the folders and files located in a directory, a sibling like "Music2" is not located in "Music".
+   */
+  private void removeCachedPaths(String directory)
+  {
+    this.jsonPojo.getNestedDirectories().removeIf(path -> FileUtils.isInDirectory(path, directory, false));
+    this.jsonPojo.getNestedMediaFiles().removeIf(path -> FileUtils.isInDirectory(path, directory, false));
   }
 
   static void normalizeFileSetToUNC(Set<String> paths)
