@@ -390,12 +390,7 @@ public class Playlist
   public final void setPath(Path playlistPath)
   {
     assert playlistPath != null;
-    this.playlistPath = toAbsolutePath(playlistPath);
-  }
-
-  private static Path toAbsolutePath(Path path)
-  {
-    return path.isAbsolute() ? path : path.toAbsolutePath().normalize();
+    this.playlistPath = FileUtils.toAbsolutePath(playlistPath);
   }
 
   public void addModifiedListener(IPlaylistModifiedListener listener)

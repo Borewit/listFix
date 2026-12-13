@@ -3,6 +3,7 @@ package listfix.model.playlists;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
@@ -62,6 +63,24 @@ public class PlaylistOpenRelativePathTests
     Playlist playlist = Playlist.load(PLAYLIST, null, PlaylistClosestMatchTests.playlistOptions);
 
     assertEquals(PLAYLIST.toAbsolutePath(), playlist.getPath());
+  }
+
+  /**
+   * The parent of a symbolic link is the parent of the directory it refers to.
+   */
+  @Test
+  @DisabledOnOs(OS.WINDOWS)
+  public void followsSymbolicLink() throws IOException
+  {
+    Path folder = Files.createDirectories(this.tempDir.toRealPath().resolve("target").resolve("child")).getParent();
+    Path link = Files.createSymbolicLink(this.tempDir.toRealPath().resolve("link"), folder.resolve("child"));
+    Files.writeString(folder.resolve("list.m3u8"), "http://example.com/a\n");
+    Path relative = Path.of("").toAbsolutePath().relativize(link).resolve("..").resolve("list.m3u8");
+
+    Playlist playlist = Playlist.load(relative, null, PlaylistClosestMatchTests.playlistOptions);
+
+    assertEquals(1, playlist.size());
+    assertEquals(folder.resolve("list.m3u8"), playlist.getPath());
   }
 
   /**
