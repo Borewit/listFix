@@ -38,6 +38,19 @@ public class MediaFileIndexTests
     assertEquals(track, index.find("Track.MP3", true));
   }
 
+  /**
+   * A letter outside the Basic Multilingual Plane, which takes two characters in a string.
+   */
+  @Test
+  public void ignoresCaseOfSupplementaryCharacters()
+  {
+    String track = path("music", "\uD801\uDC00.mp3");
+    MediaFileIndex index = new MediaFileIndex(List.of(track));
+
+    assertNull(index.find("\uD801\uDC28.mp3", true));
+    assertEquals(track, index.find("\uD801\uDC28.mp3", false));
+  }
+
   @Test
   public void firstMediaFileWinsWhenFileNamesAreEqual()
   {

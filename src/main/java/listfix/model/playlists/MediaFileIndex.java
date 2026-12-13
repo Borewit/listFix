@@ -46,11 +46,10 @@ public final class MediaFileIndex
    */
   private static String foldCase(String value)
   {
-    final char[] chars = value.toCharArray();
-    for (int i = 0; i < chars.length; i++)
-    {
-      chars[i] = Character.toLowerCase(Character.toUpperCase(chars[i]));
-    }
-    return new String(chars);
+    final StringBuilder folded = new StringBuilder(value.length());
+    value.codePoints()
+      .map(codePoint -> Character.toLowerCase(Character.toUpperCase(codePoint)))
+      .forEach(folded::appendCodePoint);
+    return folded.toString();
   }
 }
