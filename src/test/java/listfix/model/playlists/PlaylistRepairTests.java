@@ -6,6 +6,7 @@ import listfix.view.support.IProgressObserver;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -166,10 +167,10 @@ public class PlaylistRepairTests
   {
     Playlist playlist = loadPlaylistWithMissingEntries();
     final Path libraryDir = Files.createDirectory(this.tempDir.resolve("library"));
-    // The first entry is found before the invalid path is reached, the search for every other entry fails on it
+    // The first entry is found, the second entry matches a media file with an invalid path, the other entries have no match
     final Set<String> files = new LinkedHashSet<>();
     files.add(Files.createFile(libraryDir.resolve("song 00000.mp3")).toString());
-    files.add("invalid\u0000path.mp3");
+    files.add("invalid\u0000folder" + File.separator + "song 00001.mp3");
     IMediaLibrary library = new IMediaLibrary()
     {
       @Override

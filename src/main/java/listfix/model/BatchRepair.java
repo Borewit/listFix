@@ -2,6 +2,8 @@ package listfix.model;
 
 import listfix.config.IMediaLibrary;
 import listfix.io.IPlaylistOptions;
+import listfix.model.playlists.ClosestMatchIndex;
+import listfix.model.playlists.MediaFileIndex;
 import listfix.model.playlists.Playlist;
 import listfix.model.playlists.PlaylistFactory;
 import listfix.view.support.DualProgressAdapter;
@@ -105,8 +107,10 @@ public class BatchRepair
    */
   public void performExactMatchRepair(IDualProgressObserver<String> observer, IPlaylistOptions filePathOptions)
   {
+    // Index the media library once for all playlists
+    final MediaFileIndex index = new MediaFileIndex(this.mediaLibrary.getNestedMediaFiles());
     this.performRepair(observer, filePathOptions, (item, list, task) -> {
-      list.batchRepair(this.mediaLibrary, task);
+      list.batchRepair(index, this.mediaLibrary, task);
     });
   }
 
@@ -117,8 +121,10 @@ public class BatchRepair
    */
   public void performClosestMatchRepair(IDualProgressObserver<String> observer, IPlaylistOptions filePathOptions)
   {
+    // Index the media library once for all playlists
+    final ClosestMatchIndex index = new ClosestMatchIndex(this.mediaLibrary.getNestedMediaFiles(), filePathOptions);
     this.performRepair(observer, filePathOptions, (item, list, progressObserver) -> {
-      item.setClosestMatches(list.findClosestMatches(this.mediaLibrary.getNestedMediaFiles(), progressObserver));
+      item.setClosestMatches(list.findClosestMatches(index, progressObserver));
     });
   }
 
