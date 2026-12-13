@@ -175,7 +175,7 @@ public class FilePlaylistEntry extends PlaylistEntry
    */
   public void setFileName(String filename)
   {
-    this.trackPath = this.trackPath.getParent().resolve(filename);
+    this.trackPath = this.trackPath.resolveSibling(filename);
     this.recheckFoundStatus();
   }
 
