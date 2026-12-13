@@ -91,6 +91,9 @@ public class FileUtilsTests
     "\\\\server\\share\\track.mp3, \\\\server\\share",
     "/home/user/Music/track.mp3, /home/user/Music",
     "/home/user/Music/track.mp3, /",
+    "/home/user/Music/track.mp3, /home/user/Music/",
+    "/tmp/Music\\/track.mp3, /tmp/Music\\",
+    "//server/share\\Album, //server/share",
   })
   public void isInDirectory(String path, String directory)
   {
@@ -107,6 +110,9 @@ public class FileUtilsTests
     "\\\\server\\share2\\track.mp3, \\\\server\\share",
     "/home/user/Music2/track.mp3, /home/user/Music",
     "c:\\music\\track.mp3, C:\\Music",
+    // A backslash is part of a name in a path starting with a slash
+    "/tmp/Music/Album, /tmp/Music\\",
+    "/tmp/Music\\Album, /tmp/Music",
   })
   public void isNotInDirectory(String path, String directory)
   {

@@ -120,9 +120,11 @@ public class FileUtils
    */
   public static boolean isInDirectory(String path, String directory, boolean ignoreCase)
   {
+    // In a path like "/home/user", a backslash is part of a name
+    final boolean isUnixPath = directory.startsWith("/") && !directory.startsWith("//");
     // The separator ending a root, like "C:\" or "/", is not part of the directory name
     int length = directory.length();
-    while (length > 0 && isSeparator(directory.charAt(length - 1)))
+    while (length > 0 && isSeparator(directory.charAt(length - 1), isUnixPath))
     {
       length--;
     }
@@ -130,7 +132,7 @@ public class FileUtils
     {
       return false;
     }
-    return path.length() == length || isSeparator(path.charAt(length));
+    return path.length() == length || isSeparator(path.charAt(length), isUnixPath);
   }
 
   /**
@@ -143,9 +145,9 @@ public class FileUtils
     return directories.stream().anyMatch(directory -> isInDirectory(path, directory, ignoreCase));
   }
 
-  private static boolean isSeparator(char character)
+  private static boolean isSeparator(char character, boolean isUnixPath)
   {
-    return character == '/' || character == '\\';
+    return character == '/' || !isUnixPath && character == '\\';
   }
 
   public static String replaceInvalidWindowsFileSystemCharsWithChar(String input, char replacement)
