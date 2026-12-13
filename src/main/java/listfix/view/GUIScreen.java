@@ -65,6 +65,8 @@ public final class GUIScreen extends JFrame implements IListFixGui
   private Playlist _currentPlaylist;
   private IPlaylistModifiedListener _playlistListener;
 
+  private final Confirmation confirmation = new Confirmation();
+
   private static final Logger _logger = LogManager.getLogger(GUIScreen.class);
 
   private static final String applicationVersion = getBuildNumber();
@@ -987,7 +989,7 @@ public final class GUIScreen extends JFrame implements IListFixGui
     int[] selRows = _playlistDirectoryTree.getSelectionRows();
     if (selRows == null ||
       selRows.length == 0 ||
-      JOptionPane.showConfirmDialog(this, new JTransparentTextArea("Are you sure you want to delete the selected file?"), "Delete Selected File?", JOptionPane.YES_NO_OPTION) == JOptionPane.NO_OPTION)
+      !this.confirmation.confirm(this, "Are you sure you want to delete the selected file?", "Delete Selected File?"))
     {
       return;
     }
@@ -1417,8 +1419,7 @@ public final class GUIScreen extends JFrame implements IListFixGui
       // prompt for confirmation if the file already exists...
       if (newPlaylistFile.exists())
       {
-        int result = JOptionPane.showConfirmDialog(this, new JTransparentTextArea("You picked a file that already exists, should I really overwrite it?"), "File Exists Warning", JOptionPane.YES_NO_OPTION);
-        if (result == JOptionPane.NO_OPTION)
+        if (!this.confirmation.confirm(this, "You picked a file that already exists, should I really overwrite it?", "File Exists Warning"))
         {
           return false;
         }
@@ -1749,23 +1750,14 @@ public final class GUIScreen extends JFrame implements IListFixGui
 
     if (!modifiedPlaylists.isEmpty())
     {
-      Object[] options =
-        {
-          "Discard changes and exit", "Cancel"
-        };
-      int rc = JOptionPane.showOptionDialog(this, new JTransparentTextArea("You have unsaved changes. Do you really want to discard these changes and exit?"), "Confirm Close",
-        JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[1]);
-      if (rc == JOptionPane.NO_OPTION)
+      if (!this.confirmation.confirmDiscard(this, "You have unsaved changes. Do you really want to discard these changes and exit?", "Confirm Close", "Discard changes and exit"))
       {
         return;
       }
-      else if (rc == JOptionPane.YES_OPTION)
-      {
-        // Close unsaved playlists to prevent to prevent those from being re-opened next run
-        modifiedPlaylists.stream().filter(Playlist::isNew).forEach(unsavedPlaylist -> {
-          this._playlistTabbedPane.remove(unsavedPlaylist);
-        });
-      }
+      // Close unsaved playlists to prevent to prevent those from being re-opened next run
+      modifiedPlaylists.stream().filter(Playlist::isNew).forEach(unsavedPlaylist -> {
+        this._playlistTabbedPane.remove(unsavedPlaylist);
+      });
     }
 
     // Store open playlists

@@ -15,6 +15,7 @@ import listfix.model.playlists.*;
 import listfix.util.ExStack;
 import listfix.view.IListFixGui;
 import listfix.view.dialogs.*;
+import listfix.view.support.Confirmation;
 import listfix.view.support.IPlaylistModifiedListener;
 
 import listfix.view.support.ProgressWorker;
@@ -47,6 +48,8 @@ import java.util.stream.Collectors;
 public class PlaylistEditCtrl extends JPanel
 {
   private static final Logger _logger = LogManager.getLogger(PlaylistEditCtrl.class);
+
+  private final Confirmation confirmation = new Confirmation();
   private static final NumberFormat _intFormatter = NumberFormat.getIntegerInstance();
   private static final DataFlavor _playlistEntryListFlavor = new DataFlavor(PlaylistEntryList.class, "PlaylistEntyList");
   private static final Marker markerPlaylistControl = MarkerManager.getMarker("PlaylistCtrl");
@@ -858,13 +861,7 @@ public class PlaylistEditCtrl extends JPanel
   {
     if (playlist.isModified())
     {
-      Object[] options =
-        {
-          "Discard Changes and Reload", "Cancel"
-        };
-      int rc = JOptionPane.showOptionDialog(this.getParentFrame(), new JTransparentTextArea("The current list is modified, do you really want to discard these changes and reload from source?"), "Confirm Reload",
-        JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[1]);
-      if (rc == JOptionPane.YES_NO_OPTION)
+      if (this.confirmation.confirmDiscard(this.getParentFrame(), "The current list is modified, do you really want to discard these changes and reload from source?", "Confirm Reload", "Discard Changes and Reload"))
       {
         ProgressWorker<Void, String> worker = new ProgressWorker<>()
         {

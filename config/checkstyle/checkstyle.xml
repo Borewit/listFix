@@ -32,6 +32,13 @@
       <property name="ignoreComments" value="true"/>
     </module>
 
+    <!-- It returns CLOSED_OPTION if the dialog is closed, which is easily taken for a confirmation -->
+    <module name="RegexpSinglelineJava">
+      <property name="format" value="showConfirmDialog"/>
+      <property name="message" value="Use listfix.view.support.Confirmation instead."/>
+      <property name="ignoreComments" value="true"/>
+    </module>
+
     <!--Checks for imports-->
     <!--<module name="AvoidStarImport"/>-->
     <module name="IllegalImport"/>
