@@ -139,8 +139,7 @@ public class Playlist
    */
   public Playlist(Path playlistPath, IPlaylistOptions playListOptions, SpecificPlaylist playlist)
   {
-    assert playlistPath != null;
-    this.playlistPath = playlistPath;
+    setPath(playlistPath);
     this.playListOptions = playListOptions;
     this.specificPlaylist = playlist;
     this.isUnsaved = true;
@@ -385,10 +384,18 @@ public class Playlist
     return this.playlistPath;
   }
 
-  public void setPath(Path playlistPath)
+  /**
+   * @param playlistPath Path of the playlist, a relative path is made absolute
+   */
+  public final void setPath(Path playlistPath)
   {
     assert playlistPath != null;
-    this.playlistPath = playlistPath;
+    this.playlistPath = toAbsolutePath(playlistPath);
+  }
+
+  private static Path toAbsolutePath(Path path)
+  {
+    return path.isAbsolute() ? path : path.toAbsolutePath().normalize();
   }
 
   public void addModifiedListener(IPlaylistModifiedListener listener)
@@ -1080,7 +1087,7 @@ public class Playlist
   }
 
   /**
-   * The folder the locations in the playlist are relative to, absolute also if the playlist was opened with a relative path.
+   * The absolute path of the folder the locations in the playlist are relative to.
    */
   private Path getPlaylistDirectory()
   {
@@ -1089,8 +1096,7 @@ public class Playlist
 
   private static Path getDirectory(Path playlistPath)
   {
-    final Path path = playlistPath.isAbsolute() ? playlistPath : playlistPath.toAbsolutePath().normalize();
-    return path.getParent();
+    return playlistPath.getParent();
   }
 
   /**

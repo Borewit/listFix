@@ -55,14 +55,10 @@ public class FilePlaylistEntry extends PlaylistEntry
           // try one more thing, winamp creates some stupid lists (saves out pseudo-relative lists where the entries are assumed to be on the same drive as where the list is found)
           // only attempt this hack on windows...
 
-          Path reconstructedTrackPath = playlistPath.getRoot().resolve(trackPath);
-
-          Files.exists(reconstructedTrackPath);
-
-          if (Files.exists(reconstructedTrackPath))
+          if (Files.exists(playlistPath.getRoot().resolve(trackPath)))
           {
             _status = PlaylistEntryStatus.Found;
-            this.trackPath = playlistPath.relativize(reconstructedTrackPath);
+            this.trackPath = fromDriveToFolder(playlistPath, trackPath);
           }
           else
           {
@@ -79,6 +75,16 @@ public class FilePlaylistEntry extends PlaylistEntry
         _status = PlaylistEntryStatus.Missing;
       }
     }
+  }
+
+  /**
+   * Converts a path relative to the drive of the playlist, to a path relative to the folder of the playlist.
+   *
+   * @param playlistPath Absolute path of the playlist
+   */
+  static Path fromDriveToFolder(Path playlistPath, Path trackPath)
+  {
+    return playlistPath.getParent().relativize(playlistPath.getRoot().resolve(trackPath));
   }
 
   private static Path parsePath(String source)

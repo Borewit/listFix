@@ -1207,8 +1207,11 @@ public final class GUIScreen extends JFrame implements IListFixGui
   }
 
   @Override
-  public void openPlaylist(final Path playlistPath)
+  public void openPlaylist(final Path path)
   {
+    // The path may be relative on the command line, while the path of an open playlist is absolute
+    final Path playlistPath = path.isAbsolute() ? path : path.toAbsolutePath().normalize();
+
     // do nothing if the file is already open.
 
     this._playlistTabbedPane.getPlaylistEditors().stream()
