@@ -109,6 +109,32 @@ public class FileUtils
   }
 
   /**
+   * Makes a relative path absolute, without "..". An absolute path is returned as it is.
+   */
+  public static Path toAbsolutePath(Path path)
+  {
+    if (path.isAbsolute())
+    {
+      return path;
+    }
+    final Path absolutePath = path.toAbsolutePath();
+    final Path normalizedPath = absolutePath.normalize();
+    try
+    {
+      if (normalizedPath.getParent() != null && !Files.isSameFile(absolutePath.getParent(), normalizedPath.getParent()))
+      {
+        // A symbolic link followed by "..", which is the parent of the directory the link refers to
+        return absolutePath.getParent().toRealPath().resolve(absolutePath.getFileName());
+      }
+    }
+    catch (IOException e)
+    {
+      // The folder does not exist
+    }
+    return normalizedPath;
+  }
+
+  /**
    * Tells if a path is the given directory, or is located somewhere below it.
    * Compares whole path segments, so "C:\\Music2" is not located in "C:\\Music".
    * Works on strings, as the paths may originate from another file system than the one in use.
