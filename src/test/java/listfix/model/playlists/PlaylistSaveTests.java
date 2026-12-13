@@ -223,6 +223,19 @@ public class PlaylistSaveTests
   }
 
   @Test
+  public void failedSaveAsKeepsUriNotation() throws Exception
+  {
+    String content = this.tempDir.resolve("track.mp3").toUri() + "\n" + entry(JAPANESE) + "\n";
+    Path path = write("list.m3u8", content, StandardCharsets.UTF_8);
+    Playlist playlist = load(path);
+
+    assertThrows(IOException.class, () -> playlist.saveAs(this.tempDir.resolve("list.m3u"), PlaylistFormat.m3u, null));
+
+    playlist.save(playlist.getType(), null);
+    assertEquals(content, normalize(Files.readAllBytes(path), StandardCharsets.UTF_8));
+  }
+
+  @Test
   public void temporaryPlaylistIsOnlyM3u8IfNeeded() throws IOException
   {
     Path path = write("list.m3u8", entry(ACCENTED) + "\n" + entry(JAPANESE) + "\n", StandardCharsets.UTF_8);

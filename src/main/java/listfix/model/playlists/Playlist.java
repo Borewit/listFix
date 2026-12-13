@@ -1028,8 +1028,10 @@ public class Playlist
   {
     final Path trackPath = entry.trackPath;
     final String location = entry.getMedia().getSource().toString();
+    final boolean uriNotation = entry.uriNotation;
     return () -> {
       entry.trackPath = trackPath;
+      entry.uriNotation = uriNotation;
       entry.getMedia().getSource().setURL(location);
     };
   }

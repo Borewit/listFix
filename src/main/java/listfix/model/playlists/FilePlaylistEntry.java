@@ -27,7 +27,7 @@ public class FilePlaylistEntry extends PlaylistEntry
   /**
    * True if the playlist refers to this track with a file: URI, instead of a path.
    */
-  private boolean uriNotation;
+  boolean uriNotation;
 
   public FilePlaylistEntry(Playlist playlist, Media media)
   {
