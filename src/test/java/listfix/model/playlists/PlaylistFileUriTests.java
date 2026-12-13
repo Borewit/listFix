@@ -5,8 +5,11 @@ import listfix.config.IMediaLibrary;
 import listfix.io.IPlaylistOptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -191,5 +194,70 @@ public class PlaylistFileUriTests
     playlist.save(playlist.getType(), null);
 
     assertEquals(missing, Files.readString(path).trim());
+  }
+
+  /**
+   * On other systems than Windows a backslash can be part of a name, which is encoded in a URI.
+   */
+  @Test
+  @DisabledOnOs(OS.WINDOWS)
+  public void findsTrackWithBackslashInName() throws IOException
+  {
+    this.track = Files.createFile(this.track.resolveSibling("a\\b.mp3"));
+    this.uri = this.track.toUri().toASCIIString();
+    assertTrue(this.uri.endsWith("a%5Cb.mp3"));
+    Path path = write("m3u8", this.uri);
+    Playlist playlist = load(path, false);
+    assertRefersToTrack(playlist);
+
+    playlist.save(playlist.getType(), null);
+
+    assertEquals(this.uri, Files.readString(path).trim());
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  public void keepsRelativeUri(boolean relativePaths) throws IOException
+  {
+    Path path = write("m3u8", "file:music/a%20b.mp3");
+    Playlist playlist = load(path, relativePaths);
+    assertRefersToTrack(playlist);
+
+    playlist.save(playlist.getType(), null);
+
+    assertEquals("file:music/a%20b.mp3", Files.readString(path).trim());
+    assertRefersToTrack(load(path, relativePaths));
+  }
+
+  /**
+   * RSS and Atom need a valid absolute URI, also if the playlist which is converted has another notation.
+   */
+  @ParameterizedTest
+  @CsvSource({"rss, false", "rss, true", "atom, false", "atom, true"})
+  public void convertsToValidAbsoluteUri(PlaylistFormat format, boolean relativePaths) throws Exception
+  {
+    for (String location : List.of("file:music/a%20b.mp3", "file:music/a b.mp3", this.uri.replace("%20", " ")))
+    {
+      Playlist playlist = load(write("m3u8", location), relativePaths);
+      assertRefersToTrack(playlist);
+      Path target = this.tempDir.resolve("converted." + format);
+
+      playlist.saveAs(target, format, null);
+
+      assertTrue(Files.readString(target).contains(this.uri), location);
+      assertRefersToTrack(load(target, relativePaths));
+    }
+  }
+
+  @Test
+  public void keepsUriWhichIsNotEncoded() throws IOException
+  {
+    String location = this.uri.replace("%20", " ");
+    Path path = write("m3u8", location);
+    Playlist playlist = load(path, false);
+
+    playlist.save(playlist.getType(), null);
+
+    assertEquals(location, Files.readString(path).trim());
   }
 }

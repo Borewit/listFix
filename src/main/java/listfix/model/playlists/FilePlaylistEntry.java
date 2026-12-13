@@ -85,7 +85,21 @@ public class FilePlaylistEntry extends PlaylistEntry
 
   private static Path parsePath(String source)
   {
-    return convertPath(PathSanitizer.makePath(FileUri.isFileUri(source) ? FileUri.toPath(source) : source));
+    if (!FileUri.isFileUri(source))
+    {
+      return convertPath(PathSanitizer.makePath(source));
+    }
+    final String uriPath = FileUri.toPath(source);
+    if (!isWindows)
+    {
+      // A backslash is part of a name here, where it is a separator in a path of a playlist
+      final Path path = Path.of(uriPath);
+      if (path.getFileName() != null)
+      {
+        return path;
+      }
+    }
+    return convertPath(PathSanitizer.makePath(uriPath));
   }
 
   /**
@@ -102,7 +116,8 @@ public class FilePlaylistEntry extends PlaylistEntry
     this.uriNotation = uriOnly || (this.uriNotation && sameFormat);
 
     final String source = this.media.getSource().toString();
-    if (this.uriNotation && FileUri.isFileUri(source) && isTrackPath(parsePath(source), playlistDirectory))
+    if (this.uriNotation && FileUri.isFileUri(source) && (!uriOnly || FileUri.isValidAbsoluteUri(source))
+      && isTrackPath(parsePath(source), playlistDirectory))
     {
       // Keep the URI as it was written in the playlist
       return;
@@ -124,12 +139,13 @@ public class FilePlaylistEntry extends PlaylistEntry
 
   /**
    * Tells if the given path, as read from the playlist, is the current path of this track.
-   * On Windows a path like "/music/a.mp3" has no drive, it gets the drive of the playlist when it is made absolute.
+   * That may have been made absolute, a relative path with the directory of the playlist.
+   * On Windows a path like "/music/a.mp3" has no drive, it gets the drive of the playlist.
    */
   private boolean isTrackPath(Path path, Path playlistDirectory)
   {
     return this.trackPath.equals(path)
-      || path.getRoot() != null && playlistDirectory != null && this.trackPath.equals(playlistDirectory.resolve(path));
+      || playlistDirectory != null && this.trackPath.equals(playlistDirectory.resolve(path));
   }
 
   private static Path convertPath(Path path)

@@ -2,6 +2,8 @@ package listfix.util;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
@@ -26,6 +28,22 @@ public final class FileUri
   public static boolean isFileUri(String text)
   {
     return text.regionMatches(true, 0, SCHEME, 0, SCHEME.length());
+  }
+
+  /**
+   * Tells if the text is a properly encoded URI with an absolute path.
+   */
+  public static boolean isValidAbsoluteUri(String text)
+  {
+    try
+    {
+      final String path = new URI(text).getPath();
+      return path != null && path.startsWith("/");
+    }
+    catch (URISyntaxException e)
+    {
+      return false;
+    }
   }
 
   /**
@@ -57,6 +75,11 @@ public final class FileUri
       {
         path = "//" + authority + path;
       }
+    }
+    if (!isWindows)
+    {
+      // Malformed: a backslash which is part of a name has to be encoded, so this is a separator
+      path = path.replace('\\', '/');
     }
     path = decode(path);
     return isWindows && ROOTED_DRIVE.matcher(path).matches() ? path.substring(1) : path;
