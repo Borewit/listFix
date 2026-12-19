@@ -87,10 +87,15 @@ jobs:
         with:
           name: listFix-windows-binaries-${{ steps.gitDescribe.outputs.describe }}
           path: build/distributions/portable
+    outputs:
+      installerUrl: ${{ steps.upload_artifact_installer.outputs.artifact-url }}
+      portableUrl: ${{ steps.upload_artifact_binaries.outputs.artifact-url }}
   commentArtifacts:
     name: Link build artifacts
     runs-on: ubuntu-latest
     needs: [ubuntuBuild, windowsBuild]
+    # Opening a PR starts two builds, do not let them write the message at the same time
+    concurrency: build-message-${{ github.head_ref || github.ref_name }}
     permissions:
       pull-requests: write
     steps:
@@ -101,6 +106,11 @@ jobs:
           state: open
       - name: PR number
         run: echo '${{ steps.findPr.outputs.number }}'
+      - name: Version as shown by listFix()
+        id: version
+        run: echo "version=${DESCRIBE#v}" >> "$GITHUB_OUTPUT"
+        env:
+          DESCRIBE: ${{ needs.ubuntuBuild.outputs.version }}
       # Only works on action triggered by pull_request
       - name: "Add Comment to PR"
         id: pr_comment
@@ -108,9 +118,31 @@ jobs:
         if: success() && (steps.findPr.outputs.number > 0)
         with:
           pr-number: ${{ steps.findPr.outputs.number }}
+          # Identifies the message of the previous build, which is replaced
+          comment-tag: build-message
           message: |
-            PR #${{ steps.findPr.outputs.number }} building commit ${{github.sha}}:
-            [listFix() **${{ needs.ubuntuBuild.outputs.version }}**](https://github.com/Borewit/listFix/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}#artifacts)
-            in run ${{ github.run_id }}/${{ github.run_attempt }}.
+            ## Try this change on Windows
+
+            This is a **test version** of listFix(), made to try the change described at the top of this page.
+            It is not a release.
+
+            **[Download the portable version](${{ needs.windowsBuild.outputs.portableUrl }})** (recommended, nothing to install)
+
+            1. Log in on GitHub first, otherwise the download does not work.
+            2. Right-click the downloaded zip file, choose "Extract All...", and select a new folder.
+            3. Close listFix() if it is running, and start `listFix.exe` from the new folder.
+            4. Check the top of the window, it should say **version ${{ steps.version.outputs.version }}**.
+
+            When you are done, close it and delete the new folder.
+            The test version uses the same settings as the listFix() you normally use.
+
+            <details>
+            <summary>Other downloads</summary>
+
+            - [Installer for Windows](${{ needs.windowsBuild.outputs.installerUrl }}): uninstall listFix() first, if it is installed
+            - [All files of this build](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}#artifacts), including the `fatJar` for Linux, which requires Java 17
+
+            Built from commit ${{ github.sha }}.
+            </details>
           mode: recreate
           create-if-not-exists: true
