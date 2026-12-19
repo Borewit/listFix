@@ -75,6 +75,13 @@ jobs:
       - name: Build Windows installers
         id: gradle_jpackage
         run: ./gradlew :windowsPortableFolder
+      # The version of gh-describe may differ, as it counts the commits of a merge in another way
+      - name: Get version of the portable folder
+        id: portable
+        shell: bash
+        run: |
+          folder=$(basename build/distributions/portable/listFix-*)
+          echo "version=${folder#listFix-}" >> "$GITHUB_OUTPUT"
       - name: Upload Windows exe installer
         id: upload_artifact_installer
         uses: actions/upload-artifact@v7
@@ -88,6 +95,7 @@ jobs:
           name: listFix-windows-binaries-${{ steps.gitDescribe.outputs.describe }}
           path: build/distributions/portable
     outputs:
+      version: ${{ steps.portable.outputs.version }}
       installerUrl: ${{ steps.upload_artifact_installer.outputs.artifact-url }}
       portableUrl: ${{ steps.upload_artifact_binaries.outputs.artifact-url }}
   commentArtifacts:
@@ -106,11 +114,6 @@ jobs:
           state: open
       - name: PR number
         run: echo '${{ steps.findPr.outputs.number }}'
-      - name: Version as shown by listFix()
-        id: version
-        run: echo "version=${DESCRIBE#v}" >> "$GITHUB_OUTPUT"
-        env:
-          DESCRIBE: ${{ needs.ubuntuBuild.outputs.version }}
       # Only works on action triggered by pull_request
       - name: "Add Comment to PR"
         id: pr_comment
@@ -121,17 +124,18 @@ jobs:
           # Identifies the message of the previous build, which is replaced
           comment-tag: build-message
           message: |
-            ## Try this change on Windows
+            ## Try this PR on Windows
 
-            This is a **test version** of listFix(), made to try the change described at the top of this page.
-            It is not a release.
+            This is a **test version** of listFix(), made to try this pull request (PR): a proposed change, which is not part of listFix() yet.
+
+            **Please report anything you find about this PR here, on this page.**
 
             **[Download the portable version](${{ needs.windowsBuild.outputs.portableUrl }})** (recommended, nothing to install)
 
             1. Log in on GitHub first, otherwise the download does not work.
             2. Right-click the downloaded zip file, choose "Extract All...", and select a new folder.
-            3. Close listFix() if it is running, and start `listFix.exe` from the new folder.
-            4. Check the top of the window, it should say **version ${{ steps.version.outputs.version }}**.
+            3. Close listFix() if it is running, and open the folder `listFix-${{ needs.windowsBuild.outputs.version }}` inside the new folder, and start `listFix.exe`.
+            4. Check the top of the window, it should say **version ${{ needs.windowsBuild.outputs.version }}**.
 
             When you are done, close it and delete the new folder.
             The test version uses the same settings as the listFix() you normally use.
