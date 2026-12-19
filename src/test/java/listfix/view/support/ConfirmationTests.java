@@ -26,16 +26,33 @@ public class ConfirmationTests
   }
 
   @Test
+  public void noIsSelectedInitially()
+  {
+    AtomicReference<String> selected = new AtomicReference<>();
+
+    confirmationWhichReports(selected).confirm(null, "Delete?", "Delete");
+
+    assertEquals(UIManager.getString("OptionPane.noButtonText"), selected.get());
+  }
+
+  @Test
   public void cancelIsSelectedInitiallyWhenDiscardingChanges()
   {
     AtomicReference<String> selected = new AtomicReference<>();
-    Confirmation confirmation = new Confirmation((parent, question, title, options, defaultOption) -> {
+
+    confirmationWhichReports(selected).confirmDiscard(null, "Discard?", "Discard", "Discard changes");
+
+    assertEquals("Cancel", selected.get());
+  }
+
+  /**
+   * @param selected Receives the text of the button which is selected initially
+   */
+  private static Confirmation confirmationWhichReports(AtomicReference<String> selected)
+  {
+    return new Confirmation((parent, question, title, options, defaultOption) -> {
       selected.set(options[defaultOption]);
       return JOptionPane.CLOSED_OPTION;
     });
-
-    confirmation.confirmDiscard(null, "Discard?", "Discard", "Discard changes");
-
-    assertEquals("Cancel", selected.get());
   }
 }

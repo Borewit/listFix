@@ -8,6 +8,7 @@ import java.awt.*;
 /**
  * Asks the user to confirm an action which cannot be undone.
  * Only choosing the button which confirms the action does so, closing the dialog or pressing Escape does not.
+ * The other button is selected initially, so pressing Enter does not confirm the action either.
  */
 public final class Confirmation
 {
@@ -41,14 +42,14 @@ public final class Confirmation
   }
 
   /**
-   * Asks a question to answer with yes or no.
+   * Asks a question to answer with yes or no, where no is selected initially.
    *
    * @return True if the user has chosen yes
    */
   public boolean confirm(Component parent, String question, String title)
   {
     final String[] options = {UIManager.getString("OptionPane.yesButtonText"), UIManager.getString("OptionPane.noButtonText")};
-    return this.prompt.show(parent, question, title, options, CONFIRM) == CONFIRM;
+    return this.prompt.show(parent, question, title, options, CANCEL) == CONFIRM;
   }
 
   /**
