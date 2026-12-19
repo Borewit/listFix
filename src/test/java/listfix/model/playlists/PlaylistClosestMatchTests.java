@@ -21,7 +21,7 @@ public class PlaylistClosestMatchTests
 {
   private static final int ENTRY_COUNT = 5000;
 
-  static final IPlaylistOptions playlistOptions = new IPlaylistOptions()
+  public static final IPlaylistOptions playlistOptions = new IPlaylistOptions()
   {
     @Override
     public boolean getAlwaysUseUNCPaths()
