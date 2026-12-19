@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 public class Playlist
 {
@@ -770,12 +771,7 @@ public class Playlist
 
   public List<BatchMatchItem> findClosestMatches(Collection<String> libraryFiles, IProgressObserver<String> observer)
   {
-    return findClosestMatches(this._entries, libraryFiles, observer);
-  }
-
-  public List<BatchMatchItem> findClosestMatches(List<PlaylistEntry> entries, Collection<String> libraryFiles, IProgressObserver<String> observer)
-  {
-    return findClosestMatches(entries, new ClosestMatchIndex(libraryFiles, this.playListOptions), observer);
+    return findClosestMatches(new ClosestMatchIndex(libraryFiles, this.playListOptions), observer);
   }
 
   /**
@@ -783,26 +779,30 @@ public class Playlist
    */
   public List<BatchMatchItem> findClosestMatches(ClosestMatchIndex index, IProgressObserver<String> observer)
   {
-    return findClosestMatches(this._entries, index, observer);
+    return findClosestMatches(IntStream.range(0, this._entries.size()).boxed().toList(), index, observer);
   }
 
-  private List<BatchMatchItem> findClosestMatches(List<PlaylistEntry> entries, ClosestMatchIndex index, IProgressObserver<String> observer)
+  /**
+   * @param rows Positions of the entries in this playlist
+   */
+  private List<BatchMatchItem> findClosestMatches(List<Integer> rows, ClosestMatchIndex index, IProgressObserver<String> observer)
   {
     final long start = System.currentTimeMillis();
 
     final ProgressAdapter<String> progress = ProgressAdapter.make(observer);
-    progress.setTotal(entries.size());
+    progress.setTotal(rows.size());
 
     // Collect the result of the stream, the worker threads must not write to a shared list
-    final List<BatchMatchItem> needToBeFixed = WorkerPool.invoke(() -> entries.parallelStream().map(entry -> {
+    final List<BatchMatchItem> needToBeFixed = WorkerPool.invoke(() -> rows.parallelStream().map(row -> {
       if (progress.getCancelled()) return null;
+      final PlaylistEntry entry = this._entries.get(row);
       BatchMatchItem item = null;
       if (!entry.isURL() && !entry.isFound())
       {
         List<PotentialPlaylistEntryMatch> matches = entry.findClosestMatches(index);
         if (!matches.isEmpty())
         {
-          item = new BatchMatchItem(entry, matches);
+          item = new BatchMatchItem(row, entry, matches);
         }
       }
       progress.stepCompleted();
@@ -817,8 +817,7 @@ public class Playlist
 
   public List<BatchMatchItem> findClosestMatchesForSelectedEntries(List<Integer> rowList, Collection<String> libraryFiles, ProgressWorker<List<BatchMatchItem>, String> observer)
   {
-    List<PlaylistEntry> entrySelection = rowList.stream().map(this._entries::get).collect(Collectors.toUnmodifiableList());
-    return findClosestMatches(entrySelection, libraryFiles, observer);
+    return findClosestMatches(rowList, new ClosestMatchIndex(libraryFiles, this.playListOptions), observer);
   }
 
   public List<PlaylistEntry> applyClosestMatchSelections(List<BatchMatchItem> items)

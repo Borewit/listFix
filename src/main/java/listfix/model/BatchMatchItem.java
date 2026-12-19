@@ -11,18 +11,28 @@ import java.util.List;
  */
 public class BatchMatchItem
 {
-  /**
-   * Playlist position
-   */
+  private final int playlistIndex;
   private final PlaylistEntry _entry;
   private final List<PotentialPlaylistEntryMatch> matches;
   private PotentialPlaylistEntryMatch selectedMatch;
 
-  public BatchMatchItem(PlaylistEntry entry, List<PotentialPlaylistEntryMatch> matches)
+  /**
+   * @param playlistIndex Position of the entry in its playlist, the first entry is 0
+   */
+  public BatchMatchItem(int playlistIndex, PlaylistEntry entry, List<PotentialPlaylistEntryMatch> matches)
   {
+    this.playlistIndex = playlistIndex;
     this._entry = entry;
     this.matches = matches;
     this.selectedMatch = matches.size() > 0 ? matches.get(0) : null;
+  }
+
+  /**
+   * Returns the number of the entry as shown in the playlist editor, the first entry is 1.
+   */
+  public int getPlaylistNumber()
+  {
+    return this.playlistIndex + 1;
   }
 
   public PlaylistEntry getEntry()
