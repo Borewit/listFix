@@ -59,7 +59,7 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
     cwidth += _uiTable.autoResizeColumn(3, false, 350);
     _uiTable.setFillerColumnWidth(_uiScrollPane);
     TableCellRenderer renderer = _uiTable.getDefaultRenderer(Integer.class);
-    Component comp = renderer.getTableCellRendererComponent(_uiTable, (_items.size() + 1) * 10, false, false, 0, 0);
+    Component comp = renderer.getTableCellRendererComponent(_uiTable, getWidestNumber(), false, false, 0, 0);
     int width = comp.getPreferredSize().width + 4;
     TableColumn col = cm.getColumn(0);
     col.setMinWidth(width);
@@ -86,12 +86,28 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
         {
           Point p = e.getPoint();
           int rowNr = ClosestMatchesSearchScrollableResultsPanel.this._uiTable.rowAtPoint(e.getPoint());
-          ClosestMatchesSearchScrollableResultsPanel.this.contextMatchItem = rowNr == -1 ? null : _items.get(rowNr);
+          ClosestMatchesSearchScrollableResultsPanel.this.contextMatchItem = rowNr == -1 ? null : getItemAtRow(rowNr);
           _logger.debug(String.format("Selected row %d: %s", rowNr, ClosestMatchesSearchScrollableResultsPanel.this.contextMatchItem));
           ClosestMatchesSearchScrollableResultsPanel.this._playlistEntryRightClickMenu.show(e.getComponent(), p.x, p.y);
         }
       }
     });
+  }
+
+  /**
+   * @param row Row as shown, which depends on the column the table is sorted on
+   */
+  private BatchMatchItem getItemAtRow(int row)
+  {
+    return _items.get(_uiTable.convertRowIndexToModel(row));
+  }
+
+  /**
+   * Returns a number which is one digit longer than the highest playlist number, to size the number column.
+   */
+  private int getWidestNumber()
+  {
+    return (_items.stream().mapToInt(BatchMatchItem::getPlaylistNumber).max().orElse(0) + 1) * 10;
   }
 
   public int getSelectedRow()
@@ -172,7 +188,7 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
     _uiTable.autoResizeColumn(3);
     TableColumnModel cm = _uiTable.getColumnModel();
     TableCellRenderer renderer = _uiTable.getDefaultRenderer(Integer.class);
-    Component comp = renderer.getTableCellRendererComponent(_uiTable, (_uiTable.getRowCount() + 1) * 10, false, false, 0, 0);
+    Component comp = renderer.getTableCellRendererComponent(_uiTable, getWidestNumber(), false, false, 0, 0);
     int width = comp.getPreferredSize().width + 4;
     TableColumn col = cm.getColumn(0);
     col.setMinWidth(width);
@@ -208,9 +224,7 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
     @Override
     public void actionPerformed(ActionEvent e)
     {
-      int row = table.getEditingRow();
-      int rowIx = table.getRowSorter().convertRowIndexToModel(row);
-      BatchMatchItem item = _items.get(rowIx);
+      BatchMatchItem item = getItemAtRow(table.getEditingRow());
       PotentialPlaylistEntryMatch match = item.getSelectedMatch();
 
       try
@@ -291,7 +305,7 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
       final BatchMatchItem item = _items.get(rowIndex);
       return switch (columnIndex)
         {
-          case 0 -> rowIndex + 1;
+          case 0 -> item.getPlaylistNumber();
           case 1 -> item.getEntry().getTrackFileName();
           case 2 -> "";
           case 3 ->
@@ -362,7 +376,7 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
     @Override
     public Component getTableCellEditorComponent(JTable table, Object value, boolean isSelected, int row, int column)
     {
-      BatchMatchItem item = _items.get(row);
+      BatchMatchItem item = getItemAtRow(row);
       model.setMatchedItem(item);
       // _model.setMatches(item);
       combo.setSelectedIndex(item.getSelectedIx());
