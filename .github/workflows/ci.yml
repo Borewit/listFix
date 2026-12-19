@@ -40,12 +40,13 @@ jobs:
       - name: Build fatJar
         run: ./gradlew :fatJar
       - name: Upload fatJar artifact
+        id: upload_artifact_fatjar
         uses: actions/upload-artifact@v7
         with:
           name: fatJar-${{ steps.gitDescribe.outputs.describe }}
           path: build/libs/listFix-*-all.jar
     outputs:
-      version: ${{ steps.gitDescribe.outputs.describe }}
+      fatJarUrl: ${{ steps.upload_artifact_fatjar.outputs.artifact-url }}
   windowsBuild:
     name: Build deployment on Windows
     runs-on: windows-latest
@@ -124,29 +125,18 @@ jobs:
           # Identifies the message of the previous build, which is replaced
           comment-tag: build-message
           message: |
-            ## Try this PR on Windows
+            ## Build of PR #${{ steps.findPr.outputs.number }}
 
-            This is a **test version** of listFix(), made to try this pull request (PR): a proposed change, which is not part of listFix() yet.
+            listFix() version **${{ needs.windowsBuild.outputs.version }}**, a test build of this pull request (PR), not a release.
 
-            **Please report anything you find about this PR here, on this page.**
+            | Download | Platform | Contents |
+            | --- | --- | --- |
+            | [Portable version](${{ needs.windowsBuild.outputs.portableUrl }}) | Windows | `listFix.exe`, in the folder `listFix-${{ needs.windowsBuild.outputs.version }}` |
+            | [Installer](${{ needs.windowsBuild.outputs.installerUrl }}) | Windows | Installer, as `.exe` file |
+            | [fatJar](${{ needs.ubuntuBuild.outputs.fatJarUrl }}) | Any | `.jar` file, requires Java 17 |
 
-            **[Download the portable version](${{ needs.windowsBuild.outputs.portableUrl }})** (recommended, nothing to install)
+            Each download is a zip file, and requires to be logged in on GitHub.
 
-            1. Log in on GitHub first, otherwise the download does not work.
-            2. Right-click the downloaded zip file, choose "Extract All...", and select a new folder.
-            3. Close listFix() if it is running, and open the folder `listFix-${{ needs.windowsBuild.outputs.version }}` inside the new folder, and start `listFix.exe`.
-            4. Check the top of the window, it should say **version ${{ needs.windowsBuild.outputs.version }}**.
-
-            When you are done, close it and delete the new folder.
-            The test version uses the same settings as the listFix() you normally use.
-
-            <details>
-            <summary>Other downloads</summary>
-
-            - [Installer for Windows](${{ needs.windowsBuild.outputs.installerUrl }}): uninstall listFix() first, if it is installed
-            - [All files of this build](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}#artifacts), including the `fatJar` for Linux, which requires Java 17
-
-            Built from commit ${{ github.sha }}.
-            </details>
+            Built from commit ${{ github.sha }}, in [run ${{ github.run_id }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}).
           mode: recreate
           create-if-not-exists: true
