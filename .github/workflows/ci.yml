@@ -40,12 +40,13 @@ jobs:
       - name: Build fatJar
         run: ./gradlew :fatJar
       - name: Upload fatJar artifact
+        id: upload_artifact_fatjar
         uses: actions/upload-artifact@v7
         with:
           name: fatJar-${{ steps.gitDescribe.outputs.describe }}
           path: build/libs/listFix-*-all.jar
     outputs:
-      version: ${{ steps.gitDescribe.outputs.describe }}
+      fatJarUrl: ${{ steps.upload_artifact_fatjar.outputs.artifact-url }}
   windowsBuild:
     name: Build deployment on Windows
     runs-on: windows-latest
@@ -75,6 +76,13 @@ jobs:
       - name: Build Windows installers
         id: gradle_jpackage
         run: ./gradlew :windowsPortableFolder
+      # The version of gh-describe may differ, as it counts the commits of a merge in another way
+      - name: Get version of the portable folder
+        id: portable
+        shell: bash
+        run: |
+          folder=$(basename build/distributions/portable/listFix-*)
+          echo "version=${folder#listFix-}" >> "$GITHUB_OUTPUT"
       - name: Upload Windows exe installer
         id: upload_artifact_installer
         uses: actions/upload-artifact@v7
@@ -87,10 +95,16 @@ jobs:
         with:
           name: listFix-windows-binaries-${{ steps.gitDescribe.outputs.describe }}
           path: build/distributions/portable
+    outputs:
+      version: ${{ steps.portable.outputs.version }}
+      installerUrl: ${{ steps.upload_artifact_installer.outputs.artifact-url }}
+      portableUrl: ${{ steps.upload_artifact_binaries.outputs.artifact-url }}
   commentArtifacts:
     name: Link build artifacts
     runs-on: ubuntu-latest
     needs: [ubuntuBuild, windowsBuild]
+    # Opening a PR starts two builds, do not let them write the message at the same time
+    concurrency: build-message-${{ github.head_ref || github.ref_name }}
     permissions:
       pull-requests: write
     steps:
@@ -108,9 +122,21 @@ jobs:
         if: success() && (steps.findPr.outputs.number > 0)
         with:
           pr-number: ${{ steps.findPr.outputs.number }}
+          # Identifies the message of the previous build, which is replaced
+          comment-tag: build-message
           message: |
-            PR #${{ steps.findPr.outputs.number }} building commit ${{github.sha}}:
-            [listFix() **${{ needs.ubuntuBuild.outputs.version }}**](https://github.com/Borewit/listFix/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}#artifacts)
-            in run ${{ github.run_id }}/${{ github.run_attempt }}.
+            ## Build of PR #${{ steps.findPr.outputs.number }}
+
+            listFix() version **${{ needs.windowsBuild.outputs.version }}**, a test build of this pull request (PR), not a release.
+
+            | Download | Platform | Contents |
+            | --- | --- | --- |
+            | [Portable version](${{ needs.windowsBuild.outputs.portableUrl }}) | Windows | `listFix.exe`, in the folder `listFix-${{ needs.windowsBuild.outputs.version }}` |
+            | [Installer](${{ needs.windowsBuild.outputs.installerUrl }}) | Windows | Installer, as `.exe` file |
+            | [fatJar](${{ needs.ubuntuBuild.outputs.fatJarUrl }}) | Any | `.jar` file, requires Java 17 |
+
+            Each download is a zip file, and requires to be logged in on GitHub.
+
+            Built from commit ${{ github.sha }}, in [run ${{ github.run_id }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}).
           mode: recreate
           create-if-not-exists: true
