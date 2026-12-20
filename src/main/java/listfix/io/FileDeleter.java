@@ -61,7 +61,25 @@ public final class FileDeleter
     {
       FileUtils.deleteRecursively(path);
     }
-    else if (!this.recycleBin.test(path.toFile()))
+    else
+    {
+      this.moveToRecycleBin(path);
+    }
+  }
+
+  private void moveToRecycleBin(Path path) throws IOException
+  {
+    final boolean moved;
+    try
+    {
+      moved = this.recycleBin.test(path.toFile());
+    }
+    catch (IllegalArgumentException e)
+    {
+      // A link to a file which does not exist
+      throw new IOException("Not accepted by the recycle bin", e);
+    }
+    if (!moved)
     {
       throw new IOException("Could not be moved to the recycle bin");
     }
@@ -79,13 +97,14 @@ public final class FileDeleter
   }
 
   /**
-   * @return All files in a folder, and in the folders in it
+   * @return All files in a folder, and in the folders in it.
+   *         A link to a folder counts as a file, as only the link is deleted.
    */
   public static List<Path> findFiles(Path folder) throws IOException
   {
     try (Stream<Path> walk = Files.walk(folder))
     {
-      return walk.filter(path -> !Files.isDirectory(path)).collect(Collectors.toList());
+      return walk.filter(path -> !Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)).collect(Collectors.toList());
     }
     catch (UncheckedIOException e)
     {

@@ -10,8 +10,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 public class FileDeleterTests
 {
@@ -73,5 +75,35 @@ public class FileDeleterTests
     Path other = tempDir.resolve("Playlists 2.m3u8");
 
     assertEquals(List.of(folder, other), FileDeleter.withoutNested(List.of(folder, playlist, other)));
+  }
+
+  @Test
+  public void reportsIfRecycleBinRejectsTheFile()
+  {
+    // Like Desktop.moveToTrash() does for a link to a file which does not exist
+    FileDeleter fileDeleter = new FileDeleter(file -> {
+      throw new IllegalArgumentException("The file does not exist");
+    });
+
+    assertThrows(IOException.class, () -> fileDeleter.delete(playlist));
+  }
+
+  @Test
+  public void findsLinkToFolderWithoutItsContents() throws IOException
+  {
+    Path target = Files.createDirectory(tempDir.resolve("Music"));
+    Files.createFile(target.resolve("other.mp3"));
+    Path link = folder.resolve("Link");
+    try
+    {
+      Files.createSymbolicLink(link, target);
+    }
+    catch (IOException | UnsupportedOperationException e)
+    {
+      assumeTrue(false, "Not allowed to create a symbolic link");
+    }
+
+    assertEquals(Set.of(playlist, folder.resolve("Sub").resolve("Deeper").resolve("song.mp3"), link),
+      Set.copyOf(FileDeleter.findFiles(folder)));
   }
 }
