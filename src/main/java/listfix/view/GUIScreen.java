@@ -2067,8 +2067,9 @@ public final class GUIScreen extends JFrame implements IListFixGui
     this.updateAllComponentTreeUIs();
   }
 
-  private static void initApplicationFont(Font font)
+  private static void initApplicationFont(Font chosenFont)
   {
+    final FontUIResource font = FontExtensions.withFallback(chosenFont);
     Enumeration<Object> enumer = UIManager.getDefaults().keys();
     while (enumer.hasMoreElements())
     {
@@ -2076,7 +2077,7 @@ public final class GUIScreen extends JFrame implements IListFixGui
       Object value = UIManager.get(key);
       if (value instanceof FontUIResource)
       {
-        UIManager.put(key, new FontUIResource(font));
+        UIManager.put(key, font);
       }
     }
 
