@@ -381,31 +381,24 @@ public class PlaylistEditCtrl extends JPanel
     }
   }
 
-  private void openPlayListEntryLocation() throws IOException
+  void openPlayListEntryLocation() throws IOException
   {
-    OpenFileLocation openFileLocation = new OpenFileLocation(this);
-    for (PlaylistEntry entry : this.getSelectedPlayListEntries().stream().distinct().collect(Collectors.toList()))
+    for (PlaylistEntry entry : this.getSelectedPlaylistEntries().stream().distinct().collect(Collectors.toList()))
     {
-      if (entry instanceof FilePlaylistEntry)
-      {
-        Path path = ((FilePlaylistEntry) entry).getAbsolutePath();
-        openFileLocation.openFileLocation(path);
-      }
-      else if (entry instanceof UriPlaylistEntry)
-      {
-        BrowserLauncher.launch(((UriPlaylistEntry) entry).getURI());
-      }
+      this.openLocation(entry);
     }
   }
 
-  private List<PlaylistEntry> getSelectedPlayListEntries()
+  void openLocation(PlaylistEntry entry) throws IOException
   {
-    int[] rows = this._uiTable.getSelectedRows();
-    if (rows == null)
+    if (entry instanceof FilePlaylistEntry)
     {
-      return Collections.emptyList();
+      new OpenFileLocation(this).openFileLocation(((FilePlaylistEntry) entry).getAbsolutePath());
     }
-    return Arrays.stream(rows).mapToObj(rowIx -> this.playlist.get(rowIx)).collect(Collectors.toList());
+    else if (entry instanceof UriPlaylistEntry)
+    {
+      BrowserLauncher.launch(((UriPlaylistEntry) entry).getURI());
+    }
   }
 
   private void findClosestMatches()
