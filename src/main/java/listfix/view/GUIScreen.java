@@ -986,62 +986,58 @@ public final class GUIScreen extends JFrame implements IListFixGui
 
   private void deleteTreeSelectedPlaylists()
   {
-    int[] selRows = _playlistDirectoryTree.getSelectionRows();
-    if (selRows == null ||
-      selRows.length == 0 ||
-      !this.confirmation.confirm(this, "Are you sure you want to delete the selected file?", "Delete Selected File?"))
+    final List<Path> selected = FileDeleter.withoutNested(this.getSelectedPlaylistTreeNodes().stream()
+      .map(PlaylistTreeNode::getUserObject)
+      .collect(Collectors.toList()));
+    if (selected.isEmpty())
     {
       return;
     }
-    final List<Path> playlistsDirectoriesToRemove = new ArrayList<>();
-    for (TreePath selPath : this.getSelectedPlaylistTreePaths())
+
+    final FileDeleter fileDeleter = new FileDeleter();
+    try
     {
-      PlaylistTreeNode treeNode = (PlaylistTreeNode) selPath.getLastPathComponent();
-      Path toDelete = ((PlaylistTreeNode) selPath.getLastPathComponent()).getUserObject();
-      if (Files.isDirectory(toDelete))
+      if (!this.confirmation.confirm(this, DeleteQuestion.make(selected, fileDeleter.usesRecycleBin()), "Confirm Delete"))
       {
-        try
-        {
-          FileUtils.deleteDirectory(toDelete);
-          Files.delete(toDelete);
-        }
-        catch (IOException ioe)
-        {
-          final String message = String.format("Failed to delete folder: %s: %s", toDelete, ioe.getMessage());
-          _logger.error(message, ioe);
-          JOptionPane.showMessageDialog(this, message, "Deleting Playlist Failed", JOptionPane.WARNING_MESSAGE);
-        }
-        if (treeNode.getParent() == null)
-        {
-          // Node is a configured playlist directory
-          playlistsDirectoriesToRemove.add(treeNode.getUserObject());
-        }
+        return;
+      }
+    }
+    catch (IOException e)
+    {
+      this.showDeleteFailed("Nothing has been deleted, as the folder could not be read", e);
+      return;
+    }
+
+    final List<Path> playlistsDirectoriesToRemove = new ArrayList<>();
+    for (Path toDelete : selected)
+    {
+      final boolean isFolder = Files.isDirectory(toDelete);
+      try
+      {
+        fileDeleter.delete(toDelete);
+      }
+      catch (IOException e)
+      {
+        this.showDeleteFailed(String.format("Failed to delete \"%s\"", toDelete), e);
+        continue;
+      }
+      if (isFolder)
+      {
+        playlistsDirectoriesToRemove.add(toDelete);
       }
       else
       {
-        if (Files.isWritable(toDelete))
-        {
-          try
-          {
-            Files.delete(toDelete);
-          }
-          catch (IOException e)
-          {
-            throw new RuntimeException(e);
-          }
-          this._playlistDirectoryTree.makeVisible(selPath);
-          DefaultTreeModel treeModel = (DefaultTreeModel) this._playlistDirectoryTree.getModel();
-          treeModel.removeNodeFromParent(treeNode);
-          this._playlistTabbedPane.remove(toDelete);
-        }
-        else
-        {
-          final String fileShortname = toDelete.getFileName().toString();
-          JOptionPane.showMessageDialog(this, String.format("Failed to delete playlist: %s", fileShortname), "Deleting Playlist Failed", JOptionPane.WARNING_MESSAGE);
-        }
+        this._playlistTabbedPane.remove(toDelete);
       }
     }
+    // Also updates the tree
     this.removePlaylistDirectory(playlistsDirectoriesToRemove);
+  }
+
+  private void showDeleteFailed(String message, IOException e)
+  {
+    _logger.error(message, e);
+    JOptionPane.showMessageDialog(this, new JTransparentTextArea(message + ":\n" + e.getClass().getSimpleName() + ": " + e.getMessage()), "Delete Failed", JOptionPane.WARNING_MESSAGE);
   }
 
   public List<TreePath> getSelectedPlaylistTreePaths()
