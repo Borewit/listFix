@@ -3,6 +3,8 @@ package listfix.view.support;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import javax.swing.plaf.FontUIResource;
+import javax.swing.text.StyleContext;
 import java.awt.*;
 import java.util.StringTokenizer;
 
@@ -71,6 +73,16 @@ public class FontExtensions
       _logger.info(ex);
       return null;
     }
+  }
+
+
+  /**
+   * @return The same font, which takes a character it does not have from another font, instead of showing a square
+   */
+  public static FontUIResource withFallback(Font font)
+  {
+    // StyleContext adds the fallback, which a font created with its constructor does not have
+    return new FontUIResource(StyleContext.getDefaultStyleContext().getFont(font.getFamily(), font.getStyle(), font.getSize()));
   }
 
 
