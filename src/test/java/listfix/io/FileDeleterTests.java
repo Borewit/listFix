@@ -7,6 +7,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.AccessDeniedException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -198,15 +199,9 @@ public class FileDeleterTests
    */
   private Path createUnreadableFolder() throws IOException
   {
+    assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"), "Not a POSIX file system");
     Path unreadable = Files.createDirectory(folder.resolve("Unreadable"));
-    try
-    {
-      Files.setPosixFilePermissions(unreadable, Set.of());
-    }
-    catch (UnsupportedOperationException e)
-    {
-      assumeTrue(false, "Not a POSIX file system");
-    }
+    Files.setPosixFilePermissions(unreadable, Set.of());
     assumeTrue(!Files.isReadable(unreadable), "Running with rights to read anything");
     return unreadable;
   }
