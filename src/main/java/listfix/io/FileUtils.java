@@ -2,19 +2,24 @@ package listfix.io;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.net.MalformedURLException;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -199,25 +204,101 @@ public class FileUtils
   }
 
   /**
+   * Raw Windows file attribute of a junction, a symbolic link, or another link.
+   */
+  private static final int FILE_ATTRIBUTE_REPARSE_POINT = 0x400;
+
+  /**
    * Deletes a file, or a folder with everything in it, permanently.
+   * A link to a folder, including a Windows junction, is deleted itself, not what it points to.
    */
   public static void deleteRecursively(Path path) throws IOException
   {
-    final List<Path> contents;
-    try (Stream<Path> walk = Files.walk(path))
-    {
-      // The contents of a folder before the folder itself, as only an empty folder can be deleted
-      contents = walk.sorted(Comparator.reverseOrder()).collect(Collectors.toList());
-    }
-    catch (UncheckedIOException e)
-    {
-      throw e.getCause();
-    }
-    for (Path item : contents)
+    for (Path item : listForDelete(path, FileUtils::isWindowsLink))
     {
       Files.delete(item);
     }
   }
+
+  /**
+   * @return Everything in a folder, and the folder itself, with the contents of each folder before that folder.
+   *         Does not go into links to folders, these are listed as one item.
+   */
+  static List<Path> listForDelete(Path root, Predicate<Path> isLink) throws IOException
+  {
+    final List<Path> items = new ArrayList<>();
+    walkWithoutLinks(root, isLink, items::add, items::add);
+    return items;
+  }
+
+  /**
+   * @return All files in a folder, and in the folders in it.
+   *         A link to a folder, including a Windows junction, counts as a file, as only the link is deleted.
+   */
+  static List<Path> findFiles(Path root, Predicate<Path> isLink) throws IOException
+  {
+    final List<Path> files = new ArrayList<>();
+    walkWithoutLinks(root, isLink, files::add, folder -> { });
+    return files;
+  }
+
+  public static List<Path> findFiles(Path root) throws IOException
+  {
+    return findFiles(root, FileUtils::isWindowsLink);
+  }
+
+  private static void walkWithoutLinks(Path root, Predicate<Path> isLink, Consumer<Path> onFileOrLink, Consumer<Path> onFolder) throws IOException
+  {
+    // Files.walk() follows a Windows junction on Java before 26, see JDK-8364277
+    Files.walkFileTree(root, new SimpleFileVisitor<>()
+    {
+      @Override
+      public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs)
+      {
+        if (isLink.test(dir))
+        {
+          onFileOrLink.accept(dir);
+          return FileVisitResult.SKIP_SUBTREE;
+        }
+        return FileVisitResult.CONTINUE;
+      }
+
+      @Override
+      public FileVisitResult visitFile(Path file, BasicFileAttributes attrs)
+      {
+        onFileOrLink.accept(file);
+        return FileVisitResult.CONTINUE;
+      }
+
+      @Override
+      public FileVisitResult postVisitDirectory(Path dir, IOException exc) throws IOException
+      {
+        if (exc != null)
+        {
+          throw exc;
+        }
+        onFolder.accept(dir);
+        return FileVisitResult.CONTINUE;
+      }
+    });
+  }
+
+  /**
+   * @return True for a Windows junction, symbolic link or other reparse point. Always false on other systems.
+   */
+  static boolean isWindowsLink(Path path)
+  {
+    try
+    {
+      final Object attributes = Files.getAttribute(path, "dos:attributes", LinkOption.NOFOLLOW_LINKS);
+      return attributes instanceof Integer && ((Integer) attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+    }
+    catch (UnsupportedOperationException | IllegalArgumentException | IOException e)
+    {
+      return false;
+    }
+  }
+
 
   /**
    * Extract the extension from the provided filename
