@@ -43,7 +43,9 @@ java -jar listFix-2.7.0-all.jar
 
 ## Development
 
-Requires JDK 17 or later.
+Requires JDK 25 or later.
+To build a distribution or installer (`gradlew jpackage`), on any platform, the JDK must include the `jmods` folder, like [Amazon Corretto](https://aws.amazon.com/corretto/) 25 does.
+Some JDK 25 builds, like Temurin, leave out that folder, and the jlink plugin does not work without it.
 
 ### Build project
 In project folder, run:
@@ -65,7 +67,7 @@ gradlew jpackage
 
 ### Build Windows installer
 
-Requires JDK 17 or later to build.
+Requires a JDK 25 or later which includes the `jmods` folder, see [Development](#development).
 
 You must install [Inno Setup (iscc)](https://jrsoftware.org/isinfo.php) to generate an EXE installer and
 [WIX Toolset (candle and light)](https://wixtoolset.org/) to generate an MSI file.
