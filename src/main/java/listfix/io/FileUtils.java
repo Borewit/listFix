@@ -2,13 +2,16 @@ package listfix.io;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.MalformedURLException;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -195,17 +198,23 @@ public class FileUtils
   }
 
   /**
-   * Delete recursive
-   *
-   * @param directory Folder to delete
+   * Deletes a file, or a folder with everything in it, permanently.
    */
-  public static void deleteDirectory(Path directory) throws IOException
+  public static void deleteRecursively(Path path) throws IOException
   {
-    try (Stream<Path> walk = Files.walk(directory))
+    final List<Path> contents;
+    try (Stream<Path> walk = Files.walk(path))
     {
-      walk
-        .map(Path::toFile)
-        .forEach(File::delete);
+      // The contents of a folder before the folder itself, as only an empty folder can be deleted
+      contents = walk.sorted(Comparator.reverseOrder()).collect(Collectors.toList());
+    }
+    catch (UncheckedIOException e)
+    {
+      throw e.getCause();
+    }
+    for (Path item : contents)
+    {
+      Files.delete(item);
     }
   }
 
