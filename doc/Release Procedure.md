@@ -28,7 +28,7 @@ The "v" prefix helps to semantically distinct version tags from other tags.
 Using [`git describe`](https://git-scm.com/docs/git-describe) the build process incorporates the build version into the application.
 
 ### Building a release
-These steps run on Windows, with JDK 17 and WiX Toolset 3, see [Build Windows installer](../README.md#build-windows-installer).
+These steps run on Windows, with a JDK 25 which includes the `jmods` folder and WiX Toolset 3, see [Build Windows installer](../README.md#build-windows-installer).
 ```shell
 ./gradlew :clean
 ./gradlew :jpackage :windowsPortableFolder :fatJar
