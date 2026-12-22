@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -62,6 +63,32 @@ public class FileDeleterTests
     assertFalse(FileDeleter.isMedia(Path.of("list.m3u8")));
     assertFalse(FileDeleter.isMedia(Path.of("list.asx")));
     assertFalse(FileDeleter.isMedia(Path.of("cover.jpg")));
+  }
+
+  @Test
+  public void videoFormatsOutsideThePlaybackListAreMedia()
+  {
+    assertTrue(FileDeleter.isMedia(Path.of("movie.mkv")));
+    assertTrue(FileDeleter.isMedia(Path.of("clip.MOV")));
+    assertTrue(FileDeleter.isMedia(Path.of("recording.m2ts")));
+  }
+
+  @Test
+  public void recognizesMediaInTurkishLocale()
+  {
+    Locale original = Locale.getDefault();
+    Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+    try
+    {
+      // In Turkish, "I".toLowerCase() is a dotless i
+      assertTrue(FileDeleter.isMedia(Path.of("clip.AVI")));
+      assertTrue(FileDeleter.isMedia(Path.of("tune.MID")));
+      assertTrue(FileDeleter.isMedia(Path.of("movie.MKV")));
+    }
+    finally
+    {
+      Locale.setDefault(original);
+    }
   }
 
   @Test

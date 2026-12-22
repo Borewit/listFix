@@ -10,6 +10,8 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -18,6 +20,16 @@ import java.util.stream.Stream;
  */
 public final class FileDeleter
 {
+  /**
+   * Lower case extensions of music and video files, in addition to {@link FileUtils#mediaExtensions}.
+   * Only used to protect these from being deleted, so they do not affect searching for tracks.
+   */
+  private static final Set<String> MORE_MEDIA_EXTENSIONS = Set.of(
+    // Video
+    "mkv", "mov", "qt", "3gp", "3g2", "ts", "m2ts", "mts", "vob", "ogv", "divx", "rm", "rmvb", "f4v",
+    // Audio
+    "ac3", "dts", "amr", "caf", "ra", "m4p", "aa", "aax", "aifc", "shn", "tak", "ofr", "wave");
+
   private FileDeleter()
   {
   }
@@ -68,6 +80,12 @@ public final class FileDeleter
    */
   public static boolean isMedia(Path file)
   {
-    return FileUtils.isMediaFile(file) && !LizzyPlaylistUtil.isPlaylist(file);
+    if (LizzyPlaylistUtil.isPlaylist(file))
+    {
+      return false;
+    }
+    return FileUtils.isMediaFile(file) || FileUtils.getExtension(file.getFileName().toString())
+      .map(extension -> MORE_MEDIA_EXTENSIONS.contains(extension.toLowerCase(Locale.ROOT)))
+      .orElse(false);
   }
 }

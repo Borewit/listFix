@@ -12,6 +12,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -57,7 +58,7 @@ public class FileUtils
     String extension = getFileExtension(filename);
     if (extension != null)
     {
-      return mediaExtensions.contains(extension.toLowerCase());
+      return mediaExtensions.contains(extension.toLowerCase(Locale.ROOT));
     }
     return false;
   }
