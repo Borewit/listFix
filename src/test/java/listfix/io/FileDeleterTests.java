@@ -117,4 +117,50 @@ public class FileDeleterTests
     assertEquals(Set.of(playlist, folder.resolve("Sub").resolve("Deeper").resolve("song.mp3"), link),
       Set.copyOf(FileDeleter.findFiles(folder)));
   }
+
+  @Test
+  public void doesNotGoIntoAJunctionWhenDeleting() throws IOException
+  {
+    Path junction = createStandInForJunction();
+
+    List<Path> items = FileUtils.listForDelete(folder, junction::equals);
+
+    assertTrue(items.contains(junction), "The junction itself is deleted");
+    assertFalse(items.contains(junction.resolve("outside.mp3")), "Not what it points to");
+    assertTrue(items.indexOf(junction) < items.indexOf(folder), "Contents before the folder");
+    assertEquals(folder, items.get(items.size() - 1));
+  }
+
+  @Test
+  public void deletesOnlyTheJunctionIfThatIsSelected() throws IOException
+  {
+    Path junction = createStandInForJunction();
+
+    assertEquals(List.of(junction), FileUtils.listForDelete(junction, junction::equals));
+  }
+
+  @Test
+  public void countsAJunctionAsOneFile() throws IOException
+  {
+    Path junction = createStandInForJunction();
+
+    assertEquals(Set.of(playlist, folder.resolve("Sub").resolve("Deeper").resolve("song.mp3"), junction),
+      Set.copyOf(FileUtils.findFiles(folder, junction::equals)));
+  }
+
+  @Test
+  public void anOrdinaryFolderIsNotAWindowsLink()
+  {
+    assertFalse(FileUtils.isWindowsLink(folder));
+  }
+
+  /**
+   * Linux has no junctions, so the tests treat this ordinary folder as one.
+   */
+  private Path createStandInForJunction() throws IOException
+  {
+    Path junction = Files.createDirectory(folder.resolve("Junction"));
+    Files.createFile(junction.resolve("outside.mp3"));
+    return junction;
+  }
 }

@@ -3,7 +3,6 @@ package listfix.io;
 import listfix.io.playlists.LizzyPlaylistUtil;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
@@ -13,7 +12,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * Deletes playlists, and folders with everything in them, permanently.
@@ -61,19 +59,13 @@ public final class FileDeleter
 
   /**
    * @return All files in a folder, and in the folders in it.
-   *         A link to a folder counts as a file, as only the link is deleted.
+   *         A link to a folder, including a Windows junction, counts as a file, as only the link is deleted.
    */
   public static List<Path> findFiles(Path folder) throws IOException
   {
-    try (Stream<Path> walk = Files.walk(folder))
-    {
-      return walk.filter(path -> !Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)).collect(Collectors.toList());
-    }
-    catch (UncheckedIOException e)
-    {
-      throw e.getCause();
-    }
+    return FileUtils.findFiles(folder);
   }
+
 
   /**
    * @return True for music and video files, which listFix() does not delete
