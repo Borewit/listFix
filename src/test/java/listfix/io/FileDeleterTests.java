@@ -1,13 +1,16 @@
 package listfix.io;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -29,6 +32,16 @@ public class FileDeleterTests
     this.folder = Files.createDirectory(tempDir.resolve("Playlists"));
     this.playlist = Files.createFile(folder.resolve("test.m3u8"));
     Files.createFile(Files.createDirectories(folder.resolve("Sub").resolve("Deeper")).resolve("song.mp3"));
+  }
+
+  @AfterEach
+  public void makeReadableForCleanup() throws IOException
+  {
+    Path unreadable = folder.resolve("Unreadable");
+    if (Files.exists(unreadable))
+    {
+      Files.setPosixFilePermissions(unreadable, PosixFilePermissions.fromString("rwx------"));
+    }
   }
 
   @Test
@@ -152,6 +165,50 @@ public class FileDeleterTests
   public void anOrdinaryFolderIsNotAWindowsLink()
   {
     assertFalse(FileUtils.isWindowsLink(folder));
+  }
+
+  @Test
+  public void aLinkNamedLikeMusicIsNotMusic()
+  {
+    Path link = folder.resolve("Album.mp3");
+
+    assertFalse(FileDeleter.isMedia(link, link::equals));
+    assertTrue(FileDeleter.isMedia(folder.resolve("song.mp3"), link::equals));
+  }
+
+  @Test
+  public void listsAJunctionWhichCannotBeRead() throws IOException
+  {
+    Path junction = createUnreadableFolder();
+
+    assertTrue(FileUtils.listForDelete(folder, junction::equals).contains(junction));
+    assertTrue(FileUtils.findFiles(folder, junction::equals).contains(junction));
+  }
+
+  @Test
+  public void stopsAtAnOrdinaryFolderWhichCannotBeRead() throws IOException
+  {
+    createUnreadableFolder();
+
+    assertThrows(AccessDeniedException.class, () -> FileUtils.listForDelete(folder, path -> false));
+  }
+
+  /**
+   * Like a junction to a folder which does not exist anymore, this folder cannot be listed.
+   */
+  private Path createUnreadableFolder() throws IOException
+  {
+    Path unreadable = Files.createDirectory(folder.resolve("Unreadable"));
+    try
+    {
+      Files.setPosixFilePermissions(unreadable, Set.of());
+    }
+    catch (UnsupportedOperationException e)
+    {
+      assumeTrue(false, "Not a POSIX file system");
+    }
+    assumeTrue(!Files.isReadable(unreadable), "Running with rights to read anything");
+    return unreadable;
   }
 
   /**

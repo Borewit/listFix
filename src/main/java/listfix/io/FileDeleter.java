@@ -11,6 +11,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
@@ -68,10 +69,20 @@ public final class FileDeleter
 
 
   /**
-   * @return True for music and video files, which listFix() does not delete
+   * @return True for music and video files, which listFix() does not delete.
+   *         False for a link, as only the link is deleted, even if its name looks like music.
    */
   public static boolean isMedia(Path file)
   {
+    return isMedia(file, FileUtils::isWindowsLink);
+  }
+
+  static boolean isMedia(Path file, Predicate<Path> isLink)
+  {
+    if (isLink.test(file))
+    {
+      return false;
+    }
     if (LizzyPlaylistUtil.isPlaylist(file))
     {
       return false;

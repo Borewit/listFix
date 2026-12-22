@@ -264,6 +264,18 @@ public class FileUtils
       }
 
       @Override
+      public FileVisitResult visitFileFailed(Path file, IOException exc) throws IOException
+      {
+        // A link to a folder which does not exist, or cannot be read, fails before preVisitDirectory()
+        if (isLink.test(file))
+        {
+          onFileOrLink.accept(file);
+          return FileVisitResult.CONTINUE;
+        }
+        throw exc;
+      }
+
+      @Override
       public FileVisitResult visitFile(Path file, BasicFileAttributes attrs)
       {
         onFileOrLink.accept(file);
@@ -284,9 +296,29 @@ public class FileUtils
   }
 
   /**
-   * @return True for a Windows junction, symbolic link or other reparse point. Always false on other systems.
+   * @return True for a Windows junction or symbolic link, which points to another location.
+   *         Always false on other systems.
    */
   static boolean isWindowsLink(Path path)
+  {
+    if (!isReparsePoint(path))
+    {
+      return false;
+    }
+    // Cloud files, like those of OneDrive, are reparse points too, but their real path is their own path
+    try
+    {
+      final Path parent = path.toAbsolutePath().getParent();
+      return parent == null || !path.toRealPath().equals(parent.toRealPath().resolve(path.getFileName()));
+    }
+    catch (IOException e)
+    {
+      // A link to something which does not exist
+      return true;
+    }
+  }
+
+  private static boolean isReparsePoint(Path path)
   {
     try
     {
@@ -298,6 +330,7 @@ public class FileUtils
       return false;
     }
   }
+
 
 
   /**
