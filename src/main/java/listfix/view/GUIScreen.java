@@ -996,13 +996,12 @@ public final class GUIScreen extends JFrame implements IListFixGui
 
     try
     {
-      final Optional<String> refusal = DeleteQuestion.refusal(selected);
-      if (refusal.isPresent())
+      if (this.isDeleteRefused(selected) || !this.confirmation.confirm(this, DeleteQuestion.make(selected), "Confirm Delete"))
       {
-        JOptionPane.showMessageDialog(this, new JTransparentTextArea(refusal.get()), "Cannot Delete", JOptionPane.WARNING_MESSAGE);
         return;
       }
-      if (!this.confirmation.confirm(this, DeleteQuestion.make(selected), "Confirm Delete"))
+      // Check again, in case music was added while the question was open
+      if (this.isDeleteRefused(selected))
       {
         return;
       }
@@ -1037,6 +1036,16 @@ public final class GUIScreen extends JFrame implements IListFixGui
     }
     // Also updates the tree
     this.removePlaylistDirectory(playlistsDirectoriesToRemove);
+  }
+
+  /**
+   * Shows why the selection is not deleted, if it contains music or video.
+   */
+  private boolean isDeleteRefused(List<Path> selected) throws IOException
+  {
+    final Optional<String> refusal = DeleteQuestion.refusal(selected);
+    refusal.ifPresent(message -> JOptionPane.showMessageDialog(this, new JTransparentTextArea(message), "Cannot Delete", JOptionPane.WARNING_MESSAGE));
+    return refusal.isPresent();
   }
 
   private void showDeleteFailed(String message, IOException e)
