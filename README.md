@@ -67,7 +67,7 @@ gradlew jpackage
 
 Requires JDK 17 or later to build.
 
-Building the installer requires [WiX Toolset 3](https://github.com/wixtoolset/wix3), which `jpackage` uses to make the `.exe` installer.
+Building the installer requires [WiX Toolset 3](https://github.com/wixtoolset/wix3), which `jpackage` uses to make the `.exe` and `.msi` installers.
 A quick way to install it is with [Chocolatey](https://chocolatey.org/install), from a command prompt run as administrator:
 
 ```cmd
@@ -81,7 +81,7 @@ In project folder, run:
 gradlew jpackage
 ```
 
-This makes the installer `build/jpackage/listFix-<version>.exe`.
+This makes the installers `build/jpackage/listFix-<version>.exe` and `build/jpackage/listFix-<version>.msi`.
 
 ### File locations
 
