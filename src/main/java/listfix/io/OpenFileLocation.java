@@ -71,11 +71,14 @@ public class OpenFileLocation
 
   /**
    * Command to open the folder in Windows Explorer and select the file.
-   * The path is a separate argument, so Java quotes it, and keeps spaces in it as they are.
-   * As one string, {@code Runtime.exec()} split it on spaces, and joined it with single spaces.
+   * The path is a separate argument, so its spaces are kept as they are;
+   * as one string, {@code Runtime.exec()} split it on spaces, and joined it with single spaces.
+   * The path is quoted here, as Java only quotes an argument with white space,
+   * and Explorer takes a comma in an unquoted path as a separator.
+   * A quoted argument is passed on unchanged, and a Windows path cannot contain a quote.
    */
   static List<String> explorerCommand(Path path)
   {
-    return List.of("explorer.exe", "/select,", path.toString());
+    return List.of("explorer.exe", "/select,", "\"" + path + "\"");
   }
 }
