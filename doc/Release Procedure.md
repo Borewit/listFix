@@ -33,8 +33,8 @@ These steps run on Windows, with JDK 17 and WiX Toolset 3, see [Build Windows in
 ./gradlew :clean
 ./gradlew :jpackage :windowsPortableFolder :fatJar
 ```
-Which will result in the installer `build/jpackage/listFix-<version>.exe`, the portable folder in `build/distributions/portable`, and the fatJar in `build/libs`.
-Attach the installer to the GitHub release, and the portable folder and the fatJar each as a zip file, like `listFix-windows-binaries-v<version>.zip` and `fatJar-v<version>.zip`.
+Which will result in the installers `build/jpackage/listFix-<version>.exe` and `.msi`, the portable folder in `build/distributions/portable`, and the fatJar in `build/libs`.
+Attach both installers to the GitHub release, and the portable folder and the fatJar each as a zip file, like `listFix-windows-binaries-v<version>.zip` and `fatJar-v<version>.zip`.
 The release will contain a changelog, which will be automatically drafted by the Release-Drafter bot, using [rules defined in release-drafter.yml](../.github/release-drafter.yml).
 These rules map [Git labels](https://github.com/Borewit/listFix/labels) assigned to Pull-Requests to following change categories:
 - 🚀 Enhancements
