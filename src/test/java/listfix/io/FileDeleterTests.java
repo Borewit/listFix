@@ -3,6 +3,8 @@ package listfix.io;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
@@ -192,6 +194,49 @@ public class FileDeleterTests
     createUnreadableFolder();
 
     assertThrows(AccessDeniedException.class, () -> FileUtils.listForDelete(folder, path -> false));
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  public void deletesARealJunctionButNotWhatItPointsTo() throws IOException, InterruptedException
+  {
+    Path target = Files.createDirectory(tempDir.resolve("Target"));
+    Path outside = Files.createFile(target.resolve("outside.mp3"));
+    Path junction = createJunction(folder.resolve("Link"), target);
+
+    assertTrue(FileUtils.isWindowsLink(junction));
+    assertEquals(Set.of(playlist, folder.resolve("Sub").resolve("Deeper").resolve("song.mp3"), junction),
+      Set.copyOf(FileDeleter.findFiles(folder)));
+
+    FileDeleter.delete(folder);
+
+    assertFalse(Files.exists(folder));
+    assertTrue(Files.exists(outside), "What the junction points to is kept");
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  public void deletesARealJunctionToAFolderWhichIsGone() throws IOException, InterruptedException
+  {
+    Path target = Files.createDirectory(tempDir.resolve("Target"));
+    Path junction = createJunction(folder.resolve("Broken"), target);
+    Files.delete(target);
+
+    assertTrue(FileUtils.isWindowsLink(junction));
+
+    FileDeleter.delete(folder);
+
+    assertFalse(Files.exists(folder));
+  }
+
+  private static Path createJunction(Path junction, Path target) throws IOException, InterruptedException
+  {
+    Process process = new ProcessBuilder("cmd", "/c", "mklink", "/J", junction.toString(), target.toString())
+      .redirectErrorStream(true)
+      .start();
+    String output = new String(process.getInputStream().readAllBytes());
+    assertEquals(0, process.waitFor(), output);
+    return junction;
   }
 
   /**
