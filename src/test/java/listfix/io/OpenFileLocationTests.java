@@ -14,6 +14,14 @@ public class OpenFileLocationTests
   {
     Path path = Path.of("Music", "Artist -  Title.mp3");
 
-    assertEquals(List.of("explorer.exe", "/select,", path.toString()), OpenFileLocation.explorerCommand(path));
+    assertEquals(List.of("explorer.exe", "/select,", "\"" + path + "\""), OpenFileLocation.explorerCommand(path));
+  }
+
+  @Test
+  public void explorerCommandQuotesAPathWithAComma()
+  {
+    Path path = Path.of("Music", "AC,DC.mp3");
+
+    assertEquals(List.of("explorer.exe", "/select,", "\"" + path + "\""), OpenFileLocation.explorerCommand(path));
   }
 }
