@@ -11,6 +11,7 @@ import java.awt.*;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 public class OpenFileLocation
 {
@@ -37,7 +38,7 @@ public class OpenFileLocation
       {
         try
         {
-          Runtime.getRuntime().exec(String.format("explorer.exe /select,\"%s\"", path));
+          new ProcessBuilder(explorerCommand(path)).start();
           return;
         }
         catch (IOException e)
@@ -66,5 +67,18 @@ public class OpenFileLocation
     }
     JOptionPane.showMessageDialog(parent, "Could not find supported desktop action to open file",
       "Failed to open file location", JOptionPane.ERROR_MESSAGE);
+  }
+
+  /**
+   * Command to open the folder in Windows Explorer and select the file.
+   * The path is a separate argument, so its spaces are kept as they are;
+   * as one string, {@code Runtime.exec()} split it on spaces, and joined it with single spaces.
+   * The path is quoted here, as Java only quotes an argument with white space,
+   * and Explorer takes a comma in an unquoted path as a separator.
+   * A quoted argument is passed on unchanged, and a Windows path cannot contain a quote.
+   */
+  static List<String> explorerCommand(Path path)
+  {
+    return List.of("explorer.exe", "/select,", "\"" + path + "\"");
   }
 }
