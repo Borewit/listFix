@@ -11,9 +11,16 @@ import java.io.IOException;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclEntryPermission;
+import java.nio.file.attribute.AclEntryType;
+import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.nio.file.attribute.UserPrincipal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -29,6 +36,11 @@ public class FileDeleterTests
   private Path folder;
   private Path playlist;
 
+  /**
+   * The access control list of the unreadable folder before listing was denied, on Windows.
+   */
+  private List<AclEntry> readableAcl;
+
   @BeforeEach
   public void createFolder() throws IOException
   {
@@ -41,7 +53,15 @@ public class FileDeleterTests
   public void makeReadableForCleanup() throws IOException
   {
     Path unreadable = folder.resolve("Unreadable");
-    if (Files.exists(unreadable))
+    if (!Files.exists(unreadable, LinkOption.NOFOLLOW_LINKS))
+    {
+      return;
+    }
+    if (this.readableAcl != null)
+    {
+      Files.getFileAttributeView(unreadable, AclFileAttributeView.class).setAcl(this.readableAcl);
+    }
+    else
     {
       Files.setPosixFilePermissions(unreadable, PosixFilePermissions.fromString("rwx------"));
     }
@@ -205,6 +225,7 @@ public class FileDeleterTests
     Path junction = createJunction(folder.resolve("Link"), target);
 
     assertTrue(FileUtils.isWindowsLink(junction));
+    assertFalse(FileUtils.isWindowsLink(target), "The folder it points to is not a link");
     assertEquals(Set.of(playlist, folder.resolve("Sub").resolve("Deeper").resolve("song.mp3"), junction),
       Set.copyOf(FileDeleter.findFiles(folder)));
 
@@ -212,6 +233,21 @@ public class FileDeleterTests
 
     assertFalse(Files.exists(folder));
     assertTrue(Files.exists(outside), "What the junction points to is kept");
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  public void deletesASelectedRealJunctionButNotWhatItPointsTo() throws IOException, InterruptedException
+  {
+    Path target = Files.createDirectory(tempDir.resolve("Target"));
+    Path outside = Files.createFile(target.resolve("outside.mp3"));
+    Path junction = createJunction(folder.resolve("Link"), target);
+
+    FileDeleter.delete(junction);
+
+    assertFalse(Files.exists(junction, LinkOption.NOFOLLOW_LINKS));
+    assertTrue(Files.exists(outside), "What the junction points to is kept");
+    assertTrue(Files.exists(playlist), "The folder with the junction is kept");
   }
 
   @Test
@@ -244,11 +280,39 @@ public class FileDeleterTests
    */
   private Path createUnreadableFolder() throws IOException
   {
-    assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"), "Not a POSIX file system");
+    Set<String> views = FileSystems.getDefault().supportedFileAttributeViews();
+    assumeTrue(views.contains("posix") || views.contains("acl"), "Cannot deny reading a folder on this file system");
     Path unreadable = Files.createDirectory(folder.resolve("Unreadable"));
-    Files.setPosixFilePermissions(unreadable, Set.of());
+    if (views.contains("posix"))
+    {
+      Files.setPosixFilePermissions(unreadable, Set.of());
+    }
+    else
+    {
+      denyListing(unreadable);
+    }
     assumeTrue(!Files.isReadable(unreadable), "Running with rights to read anything");
     return unreadable;
+  }
+
+  /**
+   * Windows has no POSIX permissions: put an entry in front of the access control list,
+   * which denies the current user to list the folder.
+   */
+  private void denyListing(Path unreadable) throws IOException
+  {
+    AclFileAttributeView view = Files.getFileAttributeView(unreadable, AclFileAttributeView.class);
+    UserPrincipal user = unreadable.getFileSystem().getUserPrincipalLookupService()
+      .lookupPrincipalByName(System.getProperty("user.name"));
+    this.readableAcl = view.getAcl();
+    List<AclEntry> acl = new ArrayList<>();
+    acl.add(AclEntry.newBuilder()
+      .setType(AclEntryType.DENY)
+      .setPrincipal(user)
+      .setPermissions(AclEntryPermission.LIST_DIRECTORY)
+      .build());
+    acl.addAll(this.readableAcl);
+    view.setAcl(acl);
   }
 
   /**
