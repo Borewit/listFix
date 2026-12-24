@@ -38,7 +38,7 @@ listFix() reads and writes playlists with [Lizzy](https://github.com/Borewit/liz
 
 From the command line, which requires Java 17 or later:
 ```shell
-java -jar listFix-2.7.0-all.jar
+java -jar listFix-2.11.3-all.jar
 ```
 
 ## Development
@@ -67,25 +67,21 @@ gradlew jpackage
 
 Requires JDK 17 or later to build.
 
-You must install [Inno Setup (iscc)](https://jrsoftware.org/isinfo.php) to generate an EXE installer and
-[WIX Toolset (candle and light)](https://wixtoolset.org/) to generate an MSI file.
-as explained in the [JavaPackager: Windows tools installation guide](https://github.com/fvarrui/JavaPackager/blob/master/docs/windows-tools-guide.md)
-
-Download and install [WiX Toolset](https://github.com/wixtoolset/wix3).
-
-A quick way to do that is run the following from [cmd shell which is run as administrator](https://www.howtogeek.com/194041/how-to-open-the-command-prompt-as-administrator-in-windows-8.1/):
+Building the installer requires [WiX Toolset 3](https://github.com/wixtoolset/wix3), which `jpackage` uses to make the `.exe` and `.msi` installers.
+A quick way to install it is with [Chocolatey](https://chocolatey.org/install), from a command prompt run as administrator:
 
 ```cmd
-@"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -InputFormat None -ExecutionPolicy Bypass -Command "iex ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))" && SET "PATH=%PATH%;%ALLUSERSPROFILE%\chocolatey\bin"
-choco install -y innosetup wixtoolset
+choco install -y wixtoolset
 ```
 
-You need to add the Wix binary path (something like `C:\Program Files (x86)\WiX Toolset v3.11\bin`) to your PATH environment variable.
+Add the WiX binary path (something like `C:\Program Files (x86)\WiX Toolset v3.14\bin`) to your PATH environment variable.
 
 In project folder, run:
 ```shell
-gradlew packageMyApp
+gradlew jpackage
 ```
+
+This makes the installers `build/jpackage/listFix-<version>.exe` and `build/jpackage/listFix-<version>.msi`.
 
 ### File locations
 

@@ -8,7 +8,7 @@ Official listFix() releases can be found [Github releases](https://github.com/Bo
 
 ### Versioning
 
-Version policy iis strongly inspired on [Semantic Versioning](https://semver.org/).
+Version policy is strongly inspired on [Semantic Versioning](https://semver.org/).
 
 Given a version number _MAJOR_._MINOR_._PATCH_, increment the:
 1. _MAJOR_:
@@ -28,11 +28,13 @@ The "v" prefix helps to semantically distinct version tags from other tags.
 Using [`git describe`](https://git-scm.com/docs/git-describe) the build process incorporates the build version into the application.
 
 ### Building a release
+These steps run on Windows, with JDK 17 and WiX Toolset 3, see [Build Windows installer](../README.md#build-windows-installer).
 ```shell
 ./gradlew :clean
-./gradlew :packageMyApp
+./gradlew :jpackage :windowsPortableFolder :fatJar
 ```
-Which will result in a corresponding `.exe` and `.msi` and which shall be attached to the GitHub release.
+Which will result in the installers `build/jpackage/listFix-<version>.exe` and `.msi`, the portable folder in `build/distributions/portable`, and the fatJar in `build/libs`.
+Attach both installers to the GitHub release, and the portable folder and the fatJar each as a zip file, like `listFix-windows-binaries-v<version>.zip` and `fatJar-v<version>.zip`.
 The release will contain a changelog, which will be automatically drafted by the Release-Drafter bot, using [rules defined in release-drafter.yml](../.github/release-drafter.yml).
 These rules map [Git labels](https://github.com/Borewit/listFix/labels) assigned to Pull-Requests to following change categories:
 - 🚀 Enhancements
@@ -48,7 +50,7 @@ These Pull-Request, did not change the distribution. [internal](https://github.c
 maybe used to resolve an issue which has not been formally released.
 
 ## Informal Releases
-Informal releases may be found on Pull-Requests, with versions suffixed with a dask (`-`).
+Informal releases may be found on Pull-Requests, with versions suffixed with a dash (`-`).
 E.g.: `2.5.1-16` or `2.5.1-[PR12]-16`.
 The number is the commit distance to the last formal release, the PR annotation is added manually to the installer
 to identify the PR it belongs to.
