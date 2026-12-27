@@ -28,6 +28,7 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
   private JScrollPane _uiScrollPane;
   private ZebraJTable _uiTable;
   private BatchMatchItem contextMatchItem = null;
+  private static final String SKIP = "< skip >";
 
   public ClosestMatchesSearchScrollableResultsPanel()
   {
@@ -226,6 +227,10 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
     {
       BatchMatchItem item = getItemAtRow(table.getEditingRow());
       PotentialPlaylistEntryMatch match = item.getSelectedMatch();
+      if (match == null)
+      {
+        return; // Skipped
+      }
 
       try
       {
@@ -309,7 +314,7 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
           case 1 -> item.getEntry().getTrackFileName();
           case 2 -> "";
           case 3 ->
-            item.getSelectedMatch() == null ? "< skip >" : item.getSelectedMatch().getTrack().getFileName().toString();
+            item.getSelectedMatch() == null ? SKIP : item.getSelectedMatch().getTrack().getFileName().toString();
           default -> null;
         };
     }
@@ -379,7 +384,7 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
       BatchMatchItem item = getItemAtRow(row);
       model.setMatchedItem(item);
       // _model.setMatches(item);
-      combo.setSelectedIndex(item.getSelectedIx());
+      combo.setSelectedIndex(item.getSelectedIx() + 1); // The first entry is "< skip >"
       return combo;
     }
 
@@ -389,6 +394,10 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
       public Component getListCellRendererComponent(JList list, Object value, int index, boolean isSelected, boolean cellHasFocus)
       {
         JComponent comp = (JComponent) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+        if (value == null)
+        {
+          setText(SKIP);
+        }
 
         if (isSelected)
         {
@@ -403,7 +412,10 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
     }
   }
 
-  private static final class MatchComboBoxModel extends DefaultComboBoxModel<PotentialPlaylistEntryMatch>
+  /**
+   * The matches of one entry, after "< skip >", which is {@code null} and keeps the entry as it is.
+   */
+  static final class MatchComboBoxModel extends DefaultComboBoxModel<PotentialPlaylistEntryMatch>
   {
 
     private BatchMatchItem batchMatchItem;
@@ -412,6 +424,7 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
     {
       this.batchMatchItem = batchMatchItem;
       super.removeAllElements();
+      super.addElement(null);
       super.addAll(batchMatchItem.getMatches());
     }
 

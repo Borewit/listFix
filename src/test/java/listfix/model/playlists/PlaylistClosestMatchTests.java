@@ -129,4 +129,20 @@ public class PlaylistClosestMatchTests
 
     assertEquals(100, lastProgress.get(), "Progress reported after the last entry");
   }
+
+  @Test
+  public void keepsASkippedEntryAsItWas() throws IOException
+  {
+    Path playlistPath = tempDir.resolve("two.m3u8");
+    Files.write(playlistPath, List.of("song one.mp3", "song two.mp3"));
+    Playlist playlist = Playlist.load(playlistPath, null, playlistOptions);
+    List<BatchMatchItem> matches = playlist.findClosestMatches(libraryFiles(), null);
+    assertEquals(2, matches.size());
+
+    matches.get(0).setSelectedMatch(null); // "< skip >"
+    playlist.applyClosestMatchSelections(matches);
+
+    assertEquals("song one.mp3", playlist.getEntries().get(0).getTrackFileName(), "Skipped");
+    assertEquals("song.flac", playlist.getEntries().get(1).getTrackFileName(), "Replaced by the match");
+  }
 }

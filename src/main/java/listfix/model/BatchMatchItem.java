@@ -45,9 +45,12 @@ public class BatchMatchItem
     return this.matches;
   }
 
+  /**
+   * @return Index of the selected match, or -1 if the entry is skipped
+   */
   public int getSelectedIx()
   {
-    return this.matches.indexOf(this.selectedMatch);
+    return this.selectedMatch == null ? -1 : this.matches.indexOf(this.selectedMatch);
   }
 
   @Deprecated // Use setSelectedMatch()

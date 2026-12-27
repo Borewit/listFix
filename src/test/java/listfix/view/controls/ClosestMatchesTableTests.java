@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 @DisplayName("Table of the \"Select Closest Matches\" dialog")
 public class ClosestMatchesTableTests
@@ -90,12 +91,27 @@ public class ClosestMatchesTableTests
 
     TableCellEditor editor = table.getCellEditor(0, COLUMN_MATCH);
     JComboBox<?> matches = (JComboBox<?>) table.prepareEditor(editor, 0, COLUMN_MATCH);
-    matches.setSelectedIndex(1);
+    matches.setSelectedIndex(2); // The second match, after "< skip >"
 
     for (BatchMatchItem item : items)
     {
       String trackName = item.getEntry().getTrackFileName();
       assertEquals(trackName.equals("Song Alpha.mp3") ? 1 : 0, item.getSelectedIx(), "Selected match of " + trackName);
     }
+  }
+
+  @Test
+  @DisplayName("skips the clicked track when choosing the first entry")
+  public void skipsClickedTrack()
+  {
+    List<BatchMatchItem> items = playlist.findClosestMatches(libraryFiles, null);
+    JTable table = getTable(items);
+
+    TableCellEditor editor = table.getCellEditor(0, COLUMN_MATCH);
+    JComboBox<?> matches = (JComboBox<?>) table.prepareEditor(editor, 0, COLUMN_MATCH);
+    matches.setSelectedIndex(0);
+
+    assertNull(items.get(table.convertRowIndexToModel(0)).getSelectedMatch());
+    assertEquals("< skip >", table.getValueAt(0, COLUMN_MATCH));
   }
 }
