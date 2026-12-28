@@ -17,14 +17,14 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 
 @DisplayName("Table of the \"Select Closest Matches\" dialog")
 public class ClosestMatchesTableTests
 {
-  private static final int COLUMN_NUMBER = 0;
-  private static final int COLUMN_ORIGINAL_NAME = 1;
-  private static final int COLUMN_MATCH = 3;
+  private static final int COLUMN_NUMBER = ClosestMatchesSearchScrollableResultsPanel.COLUMN_NUMBER;
+  private static final int COLUMN_ORIGINAL_NAME = ClosestMatchesSearchScrollableResultsPanel.COLUMN_ORIGINAL_NAME;
+  private static final int COLUMN_USE = ClosestMatchesSearchScrollableResultsPanel.COLUMN_USE;
+  private static final int COLUMN_MATCH = ClosestMatchesSearchScrollableResultsPanel.COLUMN_MATCH;
 
   @TempDir
   Path tempDir;
@@ -91,7 +91,7 @@ public class ClosestMatchesTableTests
 
     TableCellEditor editor = table.getCellEditor(0, COLUMN_MATCH);
     JComboBox<?> matches = (JComboBox<?>) table.prepareEditor(editor, 0, COLUMN_MATCH);
-    matches.setSelectedIndex(2); // The second match, after "< skip >"
+    matches.setSelectedIndex(1);
 
     for (BatchMatchItem item : items)
     {
@@ -101,17 +101,31 @@ public class ClosestMatchesTableTests
   }
 
   @Test
-  @DisplayName("skips the clicked track when choosing the first entry")
-  public void skipsClickedTrack()
+  @DisplayName("uses every match at the start")
+  public void usesEveryMatchAtTheStart()
+  {
+    JTable table = getTable(playlist.findClosestMatches(libraryFiles, null));
+
+    assertEquals(List.of(true, true, true), getColumn(table, COLUMN_USE));
+    assertEquals(Boolean.class, table.getColumnClass(COLUMN_USE), "Shown as a checkbox");
+  }
+
+  @Test
+  @DisplayName("excludes the match of a track when its checkbox is cleared, and keeps the chosen match")
+  public void excludesClearedTrack()
   {
     List<BatchMatchItem> items = playlist.findClosestMatches(libraryFiles, null);
     JTable table = getTable(items);
+    table.getRowSorter().toggleSortOrder(COLUMN_ORIGINAL_NAME);
+    assertEquals("Song Alpha.mp3", table.getValueAt(0, COLUMN_ORIGINAL_NAME), "First row after sorting");
 
-    TableCellEditor editor = table.getCellEditor(0, COLUMN_MATCH);
-    JComboBox<?> matches = (JComboBox<?>) table.prepareEditor(editor, 0, COLUMN_MATCH);
-    matches.setSelectedIndex(0);
+    table.setValueAt(false, 0, COLUMN_USE);
 
-    assertNull(items.get(table.convertRowIndexToModel(0)).getSelectedMatch());
-    assertEquals("< skip >", table.getValueAt(0, COLUMN_MATCH));
+    for (BatchMatchItem item : items)
+    {
+      String trackName = item.getEntry().getTrackFileName();
+      assertEquals(!trackName.equals("Song Alpha.mp3"), item.isAccepted(), "Use the match of " + trackName);
+      assertEquals(0, item.getSelectedIx(), "Chosen match of " + trackName);
+    }
   }
 }

@@ -131,7 +131,7 @@ public class PlaylistClosestMatchTests
   }
 
   @Test
-  public void keepsASkippedEntryAsItWas() throws IOException
+  public void keepsAnExcludedEntryAsItWas() throws IOException
   {
     Path playlistPath = tempDir.resolve("two.m3u8");
     Files.write(playlistPath, List.of("song one.mp3", "song two.mp3"));
@@ -139,10 +139,10 @@ public class PlaylistClosestMatchTests
     List<BatchMatchItem> matches = playlist.findClosestMatches(libraryFiles(), null);
     assertEquals(2, matches.size());
 
-    matches.get(0).setSelectedMatch(null); // "< skip >"
+    matches.get(0).setAccepted(false);
     playlist.applyClosestMatchSelections(matches);
 
-    assertEquals("song one.mp3", playlist.getEntries().get(0).getTrackFileName(), "Skipped");
+    assertEquals("song one.mp3", playlist.getEntries().get(0).getTrackFileName(), "Excluded");
     assertEquals("song.flac", playlist.getEntries().get(1).getTrackFileName(), "Replaced by the match");
   }
 }

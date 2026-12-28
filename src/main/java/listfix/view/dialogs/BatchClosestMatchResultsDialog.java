@@ -4,7 +4,6 @@ import listfix.model.BatchMatchItem;
 import listfix.view.controls.ClosestMatchesSearchScrollableResultsPanel;
 
 import javax.swing.*;
-import javax.swing.table.TableCellEditor;
 import java.awt.*;
 import java.util.List;
 
@@ -86,11 +85,7 @@ public class BatchClosestMatchResultsDialog extends JDialog
   private void onBtnOkActionPerformed()
   {
     _isAccepted = true;
-    if (_pnlResults.getSelectedRow() > -1 && _pnlResults.getSelectedColumn() == 3)
-    {
-      TableCellEditor cellEditor = _pnlResults.getCellEditor(_pnlResults.getSelectedRow(), _pnlResults.getSelectedColumn());
-      cellEditor.stopCellEditing();
-    }
+    _pnlResults.stopEditing();
     setVisible(false);
   }
 
