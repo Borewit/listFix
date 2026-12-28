@@ -10,6 +10,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import javax.swing.*;
 import javax.swing.table.TableCellEditor;
+import java.awt.*;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 @DisplayName("Table of the \"Select Closest Matches\" dialog")
 public class ClosestMatchesTableTests
@@ -127,5 +129,31 @@ public class ClosestMatchesTableTests
       assertEquals(!trackName.equals("Song Alpha.mp3"), item.isAccepted(), "Use the match of " + trackName);
       assertEquals(0, item.getSelectedIx(), "Chosen match of " + trackName);
     }
+  }
+
+  @Test
+  @DisplayName("selects the right-clicked track for its menu, also when no track was selected")
+  public void selectsRightClickedTrack()
+  {
+    List<BatchMatchItem> items = playlist.findClosestMatches(libraryFiles, null);
+    ClosestMatchesSearchScrollableResultsPanel panel = new ClosestMatchesSearchScrollableResultsPanel(items);
+    JTable table = (JTable) ((JScrollPane) panel.getComponent(0)).getViewport().getView();
+    table.getRowSorter().toggleSortOrder(COLUMN_ORIGINAL_NAME);
+    assertEquals(-1, table.getSelectedRow(), "No track selected");
+
+    Rectangle cell = table.getCellRect(0, COLUMN_MATCH, true);
+    BatchMatchItem clicked = panel.selectForContextMenu(new Point(cell.x + 1, cell.y + 1));
+
+    assertEquals("Song Alpha.mp3", clicked.getEntry().getTrackFileName());
+    assertEquals(0, table.getSelectedRow());
+  }
+
+  @Test
+  @DisplayName("shows no menu for a right-click below the tracks")
+  public void ignoresRightClickBelowTracks()
+  {
+    ClosestMatchesSearchScrollableResultsPanel panel = new ClosestMatchesSearchScrollableResultsPanel(playlist.findClosestMatches(libraryFiles, null));
+
+    assertNull(panel.selectForContextMenu(new Point(1, 10_000)));
   }
 }

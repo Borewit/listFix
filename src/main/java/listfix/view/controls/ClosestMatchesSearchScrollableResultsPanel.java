@@ -90,16 +90,33 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
       @Override
       public void mousePressed(MouseEvent e)
       {
-        if (SwingUtilities.isRightMouseButton(e) && ClosestMatchesSearchScrollableResultsPanel.this._uiTable.getSelectedRows().length > 0)
+        if (SwingUtilities.isRightMouseButton(e) && selectForContextMenu(e.getPoint()) != null)
         {
-          Point p = e.getPoint();
-          int rowNr = ClosestMatchesSearchScrollableResultsPanel.this._uiTable.rowAtPoint(e.getPoint());
-          ClosestMatchesSearchScrollableResultsPanel.this.contextMatchItem = rowNr == -1 ? null : getItemAtRow(rowNr);
-          _logger.debug(String.format("Selected row %d: %s", rowNr, ClosestMatchesSearchScrollableResultsPanel.this.contextMatchItem));
-          ClosestMatchesSearchScrollableResultsPanel.this._playlistEntryRightClickMenu.show(e.getComponent(), p.x, p.y);
+          ClosestMatchesSearchScrollableResultsPanel.this._playlistEntryRightClickMenu.show(e.getComponent(), e.getX(), e.getY());
         }
       }
     });
+  }
+
+  /**
+   * Selects the clicked row, as a right-click does not select it in Swing, so the menu applies to the row the user sees selected.
+   *
+   * @param point Point clicked in the table
+   * @return Item of the clicked row, or null if no row was clicked
+   */
+  BatchMatchItem selectForContextMenu(Point point)
+  {
+    int row = _uiTable.rowAtPoint(point);
+    int column = _uiTable.columnAtPoint(point);
+    if (row == -1)
+    {
+      this.contextMatchItem = null;
+      return null;
+    }
+    _uiTable.changeSelection(row, Math.max(column, 0), false, false);
+    this.contextMatchItem = getItemAtRow(row);
+    _logger.debug(String.format("Selected row %d: %s", row, this.contextMatchItem));
+    return this.contextMatchItem;
   }
 
   /**
