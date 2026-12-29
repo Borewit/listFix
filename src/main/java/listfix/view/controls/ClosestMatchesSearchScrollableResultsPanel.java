@@ -74,7 +74,9 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
     col.setMaxWidth(width);
     col.setPreferredWidth(width);
     cwidth += width + 20;
-    _uiTable.setCellSelectionEnabled(true);
+    // Highlight the whole row, so the original name and its match are seen together
+    _uiTable.setRowSelectionAllowed(true);
+    _uiTable.setColumnSelectionAllowed(false);
     _width = cwidth;
     _uiTable.setShowHorizontalLines(false);
     _uiTable.setShowVerticalLines(false);

@@ -18,7 +18,9 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DisplayName("Table of the \"Select Closest Matches\" dialog")
 public class ClosestMatchesTableTests
@@ -155,5 +157,18 @@ public class ClosestMatchesTableTests
     ClosestMatchesSearchScrollableResultsPanel panel = new ClosestMatchesSearchScrollableResultsPanel(playlist.findClosestMatches(libraryFiles, null));
 
     assertNull(panel.selectForContextMenu(new Point(1, 10_000)));
+  }
+
+  @Test
+  @DisplayName("highlights the whole row of a selected track")
+  public void highlightsWholeRow()
+  {
+    JTable table = getTable(playlist.findClosestMatches(libraryFiles, null));
+
+    table.changeSelection(1, COLUMN_MATCH, false, false);
+
+    assertTrue(table.isCellSelected(1, COLUMN_ORIGINAL_NAME), "Original name");
+    assertTrue(table.isCellSelected(1, COLUMN_MATCH), "Matched name");
+    assertFalse(table.isCellSelected(0, COLUMN_MATCH), "Other track");
   }
 }
