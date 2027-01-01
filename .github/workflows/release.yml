@@ -77,6 +77,12 @@ jobs:
             echo "::error::The draft release $TAG was changed or published during the build, run this workflow again"
             exit 1
           fi
+          # Another merge may be in the changelog of the draft already, while it is not in this build
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [[ $head != "$GITHUB_SHA" ]]; then
+            echo "::error::The branch main was changed during the build, run this workflow again"
+            exit 1
+          fi
           # Remove the files of an earlier run, which may have another version
           assets=$(gh api "$release/assets" --jq '.[].id')
           for asset in $assets; do
