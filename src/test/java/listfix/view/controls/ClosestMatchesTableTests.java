@@ -10,6 +10,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import javax.swing.*;
 import javax.swing.table.TableCellEditor;
+import javax.swing.table.TableColumn;
 import java.awt.*;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -27,6 +28,7 @@ public class ClosestMatchesTableTests
 {
   private static final int COLUMN_NUMBER = ClosestMatchesSearchScrollableResultsPanel.COLUMN_NUMBER;
   private static final int COLUMN_ORIGINAL_NAME = ClosestMatchesSearchScrollableResultsPanel.COLUMN_ORIGINAL_NAME;
+  private static final int COLUMN_PLAY = ClosestMatchesSearchScrollableResultsPanel.COLUMN_PLAY;
   private static final int COLUMN_USE = ClosestMatchesSearchScrollableResultsPanel.COLUMN_USE;
   private static final int COLUMN_MATCH = ClosestMatchesSearchScrollableResultsPanel.COLUMN_MATCH;
 
@@ -180,6 +182,41 @@ public class ClosestMatchesTableTests
 
     List<String> headers = IntStream.range(0, table.getColumnCount()).mapToObj(table::getColumnName).toList();
     assertEquals(List.of("#", "Original Name", "Preview", "Use", "Matched Name"), headers);
+  }
+
+  @Test
+  @DisplayName("makes each column at least as wide as its heading, also when sorting on it")
+  public void showsEveryHeading()
+  {
+    JTable table = getTable(playlist.findClosestMatches(libraryFiles, null));
+
+    for (int column = 0; column < table.getColumnCount(); column++)
+    {
+      table.getRowSorter().setSortKeys(List.of(new RowSorter.SortKey(column, SortOrder.ASCENDING)));
+      Component heading = table.getTableHeader().getDefaultRenderer()
+        .getTableCellRendererComponent(table, table.getColumnName(column), false, false, -1, column);
+      int columnWidth = table.getColumnModel().getColumn(column).getPreferredWidth();
+      int headingWidth = heading.getPreferredSize().width;
+      assertTrue(columnWidth >= headingWidth, table.getColumnName(column) + ": " + columnWidth + " pixels, heading with sort arrow needs " + headingWidth);
+    }
+  }
+
+  @Test
+  @DisplayName("keeps the \"#\", \"Preview\" and \"Use\" columns at a fixed width")
+  public void fixesWidthOfButtonsAndCheckboxes()
+  {
+    JTable table = getTable(playlist.findClosestMatches(libraryFiles, null));
+
+    for (int column : new int[]{COLUMN_NUMBER, COLUMN_PLAY, COLUMN_USE})
+    {
+      TableColumn tableColumn = table.getColumnModel().getColumn(column);
+      String name = table.getColumnName(column);
+      assertFalse(tableColumn.getResizable(), name + " shows no option to resize");
+      assertEquals(tableColumn.getMinWidth(), tableColumn.getMaxWidth(), name + " is not resizable");
+      assertEquals(tableColumn.getPreferredWidth(), tableColumn.getMaxWidth(), name + " is shown at its width");
+    }
+    Component button = table.getCellRenderer(0, COLUMN_PLAY).getTableCellRendererComponent(table, "", false, false, 0, COLUMN_PLAY);
+    assertTrue(table.getColumnModel().getColumn(COLUMN_PLAY).getPreferredWidth() >= button.getPreferredSize().width, "Room for the PLAY button");
   }
 
   @Test

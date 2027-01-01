@@ -13,19 +13,16 @@ import javax.swing.table.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.awt.event.ComponentAdapter;
-import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.EventObject;
 import java.util.List;
+import java.util.function.ToIntFunction;
 
 public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
 {
   private List<BatchMatchItem> _items;
-  /** Width the "Matched Name" column needs for its contents */
-  private int _matchWidth;
   private static final Logger _logger = LogManager.getLogger(ClosestMatchesSearchScrollableResultsPanel.class);
   private JPopupMenu _playlistEntryRightClickMenu;
   private JScrollPane _uiScrollPane;
@@ -61,17 +58,9 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
     cm.getColumn(COLUMN_MATCH).setCellEditor(new MatchEditor());
 
     _uiTable.autoResizeColumn(COLUMN_ORIGINAL_NAME);
+    _uiTable.autoResizeColumn(COLUMN_PLAY);
     _uiTable.autoResizeColumn(COLUMN_USE);
-    _matchWidth = _uiTable.autoResizeColumn(COLUMN_MATCH, false, 350);
-    // The "Matched Name" column takes the room which is left, instead of an empty column
-    _uiScrollPane.getViewport().addComponentListener(new ComponentAdapter()
-    {
-      @Override
-      public void componentResized(ComponentEvent e)
-      {
-        fillWidthWithMatchColumn();
-      }
-    });
+    _uiTable.autoResizeColumn(COLUMN_MATCH, false, 350);
     TableCellRenderer renderer = _uiTable.getDefaultRenderer(Integer.class);
     Component comp = renderer.getTableCellRendererComponent(_uiTable, getWidestNumber(), false, false, 0, 0);
     int width = comp.getPreferredSize().width + 4;
@@ -84,6 +73,18 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
     _uiTable.setColumnSelectionAllowed(false);
     _uiTable.setShowHorizontalLines(false);
     _uiTable.setShowVerticalLines(false);
+
+    fitHeadings();
+    // Columns of numbers, buttons and checkboxes have no need to be resized, and should not hide their heading
+    fixWidth(cm.getColumn(COLUMN_NUMBER));
+    fixWidth(cm.getColumn(COLUMN_PLAY));
+    fixWidth(cm.getColumn(COLUMN_USE));
+    // Start with the same width for both names, which share the room left when the dialog is resized
+    TableColumn originalName = cm.getColumn(COLUMN_ORIGINAL_NAME);
+    TableColumn matchedName = cm.getColumn(COLUMN_MATCH);
+    int nameWidth = Math.max(originalName.getPreferredWidth(), matchedName.getPreferredWidth());
+    originalName.setPreferredWidth(nameWidth);
+    matchedName.setPreferredWidth(nameWidth);
 
     // set sort to #
     ArrayList<RowSorter.SortKey> keys = new ArrayList<>();
@@ -158,29 +159,48 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
   public int getTableWidth()
   {
     Insets insets = _uiScrollPane.getInsets();
-    return getOtherColumnsWidth() + _matchWidth + insets.left + insets.right + _uiScrollPane.getVerticalScrollBar().getPreferredSize().width;
+    return sumColumnWidths(TableColumn::getPreferredWidth) + insets.left + insets.right + _uiScrollPane.getVerticalScrollBar().getPreferredSize().width;
   }
 
-  private int getOtherColumnsWidth()
+  /**
+   * Make each column at least as wide as its heading, with room for the arrow shown when sorting on it, also when resizing it.
+   * Both depend on the font and theme.
+   */
+  private void fitHeadings()
   {
-    int width = 0;
+    Icon sortArrow = UIManager.getIcon("Table.ascendingSortIcon");
+    int sortArrowWidth = sortArrow == null ? 0 : sortArrow.getIconWidth() + 4; // 4: default gap between text and icon
     TableColumnModel cm = _uiTable.getColumnModel();
     for (int ix = 0; ix < cm.getColumnCount(); ix++)
     {
       TableColumn column = cm.getColumn(ix);
-      if (column.getModelIndex() != COLUMN_MATCH)
-      {
-        width += column.getPreferredWidth();
-      }
+      TableCellRenderer renderer = column.getHeaderRenderer() == null ? _uiTable.getTableHeader().getDefaultRenderer() : column.getHeaderRenderer();
+      Component heading = renderer.getTableCellRendererComponent(_uiTable, column.getHeaderValue(), false, false, -1, ix);
+      int width = heading.getPreferredSize().width + sortArrowWidth;
+      column.setMaxWidth(Math.max(column.getMaxWidth(), width));
+      column.setMinWidth(Math.max(column.getMinWidth(), width));
+      column.setPreferredWidth(Math.max(column.getPreferredWidth(), width));
     }
-    return width;
   }
 
-  private void fillWidthWithMatchColumn()
+  private static void fixWidth(TableColumn column)
   {
-    TableColumn matchColumn = _uiTable.getColumnModel().getColumn(_uiTable.convertColumnIndexToView(COLUMN_MATCH));
-    int roomLeft = _uiScrollPane.getViewport().getWidth() - getOtherColumnsWidth();
-    matchColumn.setPreferredWidth(Math.max(_matchWidth, roomLeft));
+    int width = column.getPreferredWidth();
+    column.setMaxWidth(Math.max(column.getMaxWidth(), width));
+    column.setMinWidth(width);
+    column.setMaxWidth(width);
+    column.setResizable(false);
+  }
+
+  private int sumColumnWidths(ToIntFunction<TableColumn> width)
+  {
+    int sum = 0;
+    TableColumnModel cm = _uiTable.getColumnModel();
+    for (int ix = 0; ix < cm.getColumnCount(); ix++)
+    {
+      sum += width.applyAsInt(cm.getColumn(ix));
+    }
+    return sum;
   }
 
   @Override
@@ -193,6 +213,16 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
   {
     return new ZebraJTable()
     {
+      /**
+       * Fill the width of the dialog, so dragging a column border takes room from the "Matched Name" column.
+       * Scroll sideways when the dialog is too narrow for the columns.
+       */
+      @Override
+      public boolean getScrollableTracksViewportWidth()
+      {
+        return getParent() instanceof JViewport viewport && viewport.getWidth() >= sumColumnWidths(TableColumn::getMinWidth);
+      }
+
       @Override
       public String getToolTipText(MouseEvent event)
       {
@@ -493,7 +523,7 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
 
     _uiTable.setAutoCreateRowSorter(true);
     _uiTable.setModel(new MatchTableModel());
-    _uiTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+    _uiTable.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
     _uiScrollPane.setViewportView(_uiTable);
 
     add(_uiScrollPane, BorderLayout.CENTER);
