@@ -20,19 +20,12 @@ public class BatchClosestMatchResultsDialog extends JDialog
     this._items = items;
     initComponents();
 
-    // get screenwidth using workaround for vmware/linux bug
-    int screenWidth;
-    DisplayMode dmode = getGraphicsConfiguration().getDevice().getDisplayMode();
-    if (dmode != null)
-    {
-      screenWidth = dmode.getWidth();
-    }
-    else
-    {
-      screenWidth = getGraphicsConfiguration().getBounds().width;
-    }
-    int newWidth = _pnlResults.getTableWidth() + getWidth() - _pnlResults.getWidth() + 2;
-    setSize(Math.min(newWidth, screenWidth - 50), getHeight());
+    // Wide enough to show every column, but not wider than the screen without its taskbar
+    GraphicsConfiguration screen = getGraphicsConfiguration();
+    Insets screenInsets = Toolkit.getDefaultToolkit().getScreenInsets(screen);
+    int screenWidth = screen.getBounds().width - screenInsets.left - screenInsets.right;
+    int newWidth = _pnlResults.getTableWidth() + getWidth() - _pnlResults.getWidth();
+    setSize(Math.min(newWidth, screenWidth), getHeight());
   }
 
 

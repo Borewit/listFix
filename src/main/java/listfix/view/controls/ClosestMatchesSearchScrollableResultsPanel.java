@@ -23,7 +23,6 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
 {
   private List<BatchMatchItem> _items;
   private static final Logger _logger = LogManager.getLogger(ClosestMatchesSearchScrollableResultsPanel.class);
-  private int _width;
   private JPopupMenu _playlistEntryRightClickMenu;
   private JScrollPane _uiScrollPane;
   private ZebraJTable _uiTable;
@@ -58,13 +57,11 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
     cm.getColumn(COLUMN_PLAY).setCellEditor(new ButtonEditor(_uiTable));
     cm.getColumn(COLUMN_MATCH).setCellEditor(new MatchEditor());
 
-    int cwidth = 0;
     cm.getColumn(COLUMN_FILLER).setMinWidth(0);
     _uiTable.initFillColumnForScrollPane(_uiScrollPane);
-    cwidth += _uiTable.autoResizeColumn(COLUMN_ORIGINAL_NAME);
-    cwidth += cm.getColumn(COLUMN_PLAY).getWidth();
-    cwidth += _uiTable.autoResizeColumn(COLUMN_USE);
-    cwidth += _uiTable.autoResizeColumn(COLUMN_MATCH, false, 350);
+    _uiTable.autoResizeColumn(COLUMN_ORIGINAL_NAME);
+    _uiTable.autoResizeColumn(COLUMN_USE);
+    _uiTable.autoResizeColumn(COLUMN_MATCH, false, 350);
     _uiTable.setFillerColumnWidth(_uiScrollPane);
     TableCellRenderer renderer = _uiTable.getDefaultRenderer(Integer.class);
     Component comp = renderer.getTableCellRendererComponent(_uiTable, getWidestNumber(), false, false, 0, 0);
@@ -73,11 +70,9 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
     col.setMinWidth(width);
     col.setMaxWidth(width);
     col.setPreferredWidth(width);
-    cwidth += width + 20;
     // Highlight the whole row, so the original name and its match are seen together
     _uiTable.setRowSelectionAllowed(true);
     _uiTable.setColumnSelectionAllowed(false);
-    _width = cwidth;
     _uiTable.setShowHorizontalLines(false);
     _uiTable.setShowVerticalLines(false);
 
@@ -148,9 +143,23 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
     }
   }
 
+  /**
+   * @return Width the scroll pane needs to show every column without scrolling sideways, also when it scrolls down
+   */
   public int getTableWidth()
   {
-    return _width;
+    int width = 0;
+    TableColumnModel cm = _uiTable.getColumnModel();
+    for (int ix = 0; ix < cm.getColumnCount(); ix++)
+    {
+      TableColumn column = cm.getColumn(ix);
+      if (column.getModelIndex() != COLUMN_FILLER)
+      {
+        width += column.getPreferredWidth();
+      }
+    }
+    Insets insets = _uiScrollPane.getInsets();
+    return width + insets.left + insets.right + _uiScrollPane.getVerticalScrollBar().getPreferredSize().width;
   }
 
   @Override
