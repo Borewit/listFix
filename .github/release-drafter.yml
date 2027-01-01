@@ -1,43 +1,41 @@
 # Release Drafter template
-# Ref: https://github.com/marketplace/actions/release-drafter
+# Ref: https://github.com/release-drafter/release-drafter/tree/v8#configuration-options
 
 name-template: 'v$RESOLVED_VERSION'
 tag-template: 'v$RESOLVED_VERSION'
 categories:
   - title: 🚀 Enhancements
-    labels:
-      - enhancement
+    semver-increment: minor
+    when:
+      label: enhancement
+  # All other changelog categories default to a patch increment.
   - title: 🎨 Improvements
-    labels:
-      - improvement
+    when:
+      label: improvement
+  - title: ⚡ Performance
+    when:
+      label: performance
   - title: 🐛 Bug Fixes
-    labels:
-      - bug
+    when:
+      label: bug
   - title: 🔧 Under the hood
-    labels:
-      - debt
-      - dev-dependencies
+    when:
+      label: debt
   - title: ⬆️ Dependencies
-    labels:
-      - dependencies
-exclude-labels:
-  - DevOps
-  - internal
-  - documentation
-  - dev-dependencies
+    when:
+      label: dependencies
+  - type: pre-exclude
+    when:
+      labels:
+        - DevOps
+        - internal
+        - documentation
+        - dev-dependencies
+  # Keep a patch fallback for changes without a category label.
+  - type: version-resolver
+    semver-increment: patch
 change-template: '- $CHANGE_TITLE @$CHANGE_AUTHOR ($CHANGE_REFERENCE)'
 change-title-escapes: '\<*_&' # You can add # and @ to disable mentions, and add ` to disable code blocks.
-version-resolver:
-  major:
-    labels:
-      - major
-  minor:
-    labels:
-      - minor
-  patch:
-    labels:
-      - patch
-  default: patch
 template: |
   ## Changes
 
