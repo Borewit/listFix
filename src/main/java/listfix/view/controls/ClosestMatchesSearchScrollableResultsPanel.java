@@ -398,6 +398,8 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
       this.combo.setRenderer(new MyComboBoxRenderer());
       this.combo.setMaximumRowCount(25);
       this.combo.setFocusable(false);
+      // Show the row again, highlighted, as soon as a match is chosen
+      this.combo.addActionListener(e -> stopCellEditing());
       this.combo.addMouseListener(new MouseAdapter()
       {
         @Override

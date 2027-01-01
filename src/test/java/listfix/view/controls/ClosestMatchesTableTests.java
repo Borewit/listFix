@@ -171,4 +171,20 @@ public class ClosestMatchesTableTests
     assertTrue(table.isCellSelected(1, COLUMN_MATCH), "Matched name");
     assertFalse(table.isCellSelected(0, COLUMN_MATCH), "Other track");
   }
+
+  @Test
+  @DisplayName("keeps the row highlighted after choosing another match")
+  public void keepsRowHighlightedAfterChoosingMatch()
+  {
+    List<BatchMatchItem> items = playlist.findClosestMatches(libraryFiles, null);
+    JTable table = getTable(items);
+    table.changeSelection(1, COLUMN_MATCH, false, false);
+
+    assertTrue(table.editCellAt(1, COLUMN_MATCH), "Drop-down list opened");
+    ((JComboBox<?>) table.getEditorComponent()).setSelectedIndex(1);
+
+    assertFalse(table.isEditing(), "Drop-down list closed, so the match is drawn highlighted");
+    assertTrue(table.isCellSelected(1, COLUMN_MATCH), "Matched name");
+    assertEquals(1, items.get(table.convertRowIndexToModel(1)).getSelectedIx(), "Chosen match");
+  }
 }
