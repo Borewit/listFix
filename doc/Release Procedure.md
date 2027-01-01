@@ -20,6 +20,10 @@ Given a version number _MAJOR_._MINOR_._PATCH_, increment the:
    - Update software dependencies
    - Minor software improvements
 
+The Release-Drafter bot derives the version of the next release from the labels of the merged Pull-Requests:
+the label `enhancement` makes it a _MINOR_ release, otherwise it is a _PATCH_ release.
+A _MAJOR_ release is not derived from a label.
+
 ### Implementation
 
 Versions are assigned using [GitHub annotated tags](https://git-scm.com/book/en/v2/Git-Basics-Tagging), prefixed with a "v".
@@ -56,6 +60,7 @@ The release will contain a changelog, which will be automatically drafted by the
 These rules map [Git labels](https://github.com/Borewit/listFix/labels) assigned to Pull-Requests to following change categories:
 - 🚀 Enhancements
 - 🎨 Improvements
+- ⚡ Performance
 - 🐛 Bug Fixes
 - 🔧 Under the hood
 
