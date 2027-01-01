@@ -13,6 +13,8 @@ import javax.swing.table.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
@@ -22,6 +24,8 @@ import java.util.List;
 public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
 {
   private List<BatchMatchItem> _items;
+  /** Width the "Matched Name" column needs for its contents */
+  private int _matchWidth;
   private static final Logger _logger = LogManager.getLogger(ClosestMatchesSearchScrollableResultsPanel.class);
   private JPopupMenu _playlistEntryRightClickMenu;
   private JScrollPane _uiScrollPane;
@@ -33,7 +37,6 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
   static final int COLUMN_PLAY = 2;
   static final int COLUMN_USE = 3;
   static final int COLUMN_MATCH = 4;
-  private static final int COLUMN_FILLER = 5;
 
   public ClosestMatchesSearchScrollableResultsPanel()
   {
@@ -57,12 +60,18 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
     cm.getColumn(COLUMN_PLAY).setCellEditor(new ButtonEditor(_uiTable));
     cm.getColumn(COLUMN_MATCH).setCellEditor(new MatchEditor());
 
-    cm.getColumn(COLUMN_FILLER).setMinWidth(0);
-    _uiTable.initFillColumnForScrollPane(_uiScrollPane);
     _uiTable.autoResizeColumn(COLUMN_ORIGINAL_NAME);
     _uiTable.autoResizeColumn(COLUMN_USE);
-    _uiTable.autoResizeColumn(COLUMN_MATCH, false, 350);
-    _uiTable.setFillerColumnWidth(_uiScrollPane);
+    _matchWidth = _uiTable.autoResizeColumn(COLUMN_MATCH, false, 350);
+    // The "Matched Name" column takes the room which is left, instead of an empty column
+    _uiScrollPane.getViewport().addComponentListener(new ComponentAdapter()
+    {
+      @Override
+      public void componentResized(ComponentEvent e)
+      {
+        fillWidthWithMatchColumn();
+      }
+    });
     TableCellRenderer renderer = _uiTable.getDefaultRenderer(Integer.class);
     Component comp = renderer.getTableCellRendererComponent(_uiTable, getWidestNumber(), false, false, 0, 0);
     int width = comp.getPreferredSize().width + 4;
@@ -148,18 +157,30 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
    */
   public int getTableWidth()
   {
+    Insets insets = _uiScrollPane.getInsets();
+    return getOtherColumnsWidth() + _matchWidth + insets.left + insets.right + _uiScrollPane.getVerticalScrollBar().getPreferredSize().width;
+  }
+
+  private int getOtherColumnsWidth()
+  {
     int width = 0;
     TableColumnModel cm = _uiTable.getColumnModel();
     for (int ix = 0; ix < cm.getColumnCount(); ix++)
     {
       TableColumn column = cm.getColumn(ix);
-      if (column.getModelIndex() != COLUMN_FILLER)
+      if (column.getModelIndex() != COLUMN_MATCH)
       {
         width += column.getPreferredWidth();
       }
     }
-    Insets insets = _uiScrollPane.getInsets();
-    return width + insets.left + insets.right + _uiScrollPane.getVerticalScrollBar().getPreferredSize().width;
+    return width;
+  }
+
+  private void fillWidthWithMatchColumn()
+  {
+    TableColumn matchColumn = _uiTable.getColumnModel().getColumn(_uiTable.convertColumnIndexToView(COLUMN_MATCH));
+    int roomLeft = _uiScrollPane.getViewport().getWidth() - getOtherColumnsWidth();
+    matchColumn.setPreferredWidth(Math.max(_matchWidth, roomLeft));
   }
 
   @Override
@@ -202,33 +223,6 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
         return super.getToolTipText(event);
       }
     };
-  }
-
-  public void setResults(List<BatchMatchItem> closestMatches)
-  {
-    _items = closestMatches;
-    initialize();
-    ((MatchTableModel) _uiTable.getModel()).fireTableDataChanged();
-    resizeAllColumns();
-  }
-
-  private void resizeAllColumns()
-  {
-    // resize columns to fit
-    _uiTable.autoResizeColumn(COLUMN_ORIGINAL_NAME);
-    _uiTable.autoResizeColumn(COLUMN_PLAY);
-    _uiTable.autoResizeColumn(COLUMN_USE);
-    _uiTable.autoResizeColumn(COLUMN_MATCH);
-    TableColumnModel cm = _uiTable.getColumnModel();
-    TableCellRenderer renderer = _uiTable.getDefaultRenderer(Integer.class);
-    Component comp = renderer.getTableCellRendererComponent(_uiTable, getWidestNumber(), false, false, 0, 0);
-    int width = comp.getPreferredSize().width + 4;
-    TableColumn col = cm.getColumn(COLUMN_NUMBER);
-    col.setMinWidth(width);
-    col.setMaxWidth(width);
-    col.setPreferredWidth(width);
-
-    _uiTable.setFillerColumnWidth(_uiScrollPane);
   }
 
   private static final class ButtonRenderer implements TableCellRenderer
@@ -328,7 +322,7 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
     @Override
     public int getColumnCount()
     {
-      return 6;
+      return 5;
     }
 
     @Override

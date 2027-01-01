@@ -8,13 +8,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import javax.swing.*;
-import javax.swing.table.TableColumnModel;
 import java.awt.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.stream.IntStream;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
@@ -37,27 +36,33 @@ public class BatchClosestMatchResultsDialogTests
     List<BatchMatchItem> items = playlist.findClosestMatches(List.of(
       library.resolve("Some Artist - A Rather Long Song Title (Live at Somewhere, Remastered) 1999.flac").toString()), null);
 
+    BatchClosestMatchResultsDialog[] dialog = new BatchClosestMatchResultsDialog[1];
     SwingUtilities.invokeAndWait(() -> {
-      BatchClosestMatchResultsDialog dialog = new BatchClosestMatchResultsDialog(null, items);
-      try
-      {
-        dialog.validate();
-        JScrollPane scrollPane = findScrollPane(dialog.getContentPane());
-        JTable table = (JTable) scrollPane.getViewport().getView();
-        TableColumnModel columns = table.getColumnModel();
-        int columnsWidth = IntStream.range(0, columns.getColumnCount() - 1) // Without the filler column
-          .map(ix -> columns.getColumn(ix).getPreferredWidth())
-          .sum();
-        int scrollBarWidth = scrollPane.getVerticalScrollBar().getPreferredSize().width;
-        int viewWidth = scrollPane.getViewport().getWidth();
-        assertTrue(viewWidth - scrollBarWidth >= columnsWidth,
-          "Room for the columns: " + (viewWidth - scrollBarWidth) + " pixels, needed: " + columnsWidth);
-      }
-      finally
-      {
-        dialog.dispose();
-      }
+      dialog[0] = new BatchClosestMatchResultsDialog(null, items);
+      dialog[0].validate();
     });
+    try
+    {
+      // Runs after the resize events of the dialog
+      SwingUtilities.invokeAndWait(() -> {
+        JScrollPane scrollPane = findScrollPane(dialog[0].getContentPane());
+        JTable table = (JTable) scrollPane.getViewport().getView();
+        int viewWidth = scrollPane.getViewport().getWidth();
+        int scrollBarWidth = scrollPane.getVerticalScrollBar().getPreferredSize().width;
+        int matchWidth = table.getColumnModel().getColumn(table.getColumnCount() - 1).getPreferredWidth();
+
+        assertEquals(viewWidth, table.getPreferredSize().width, "Columns fill the dialog exactly, no empty room and no scrolling sideways");
+        int matchColumn = table.getColumnCount() - 1;
+        Component name = table.getCellRenderer(0, matchColumn).getTableCellRendererComponent(table, table.getValueAt(0, matchColumn), false, false, 0, matchColumn);
+        int nameWidth = name.getPreferredSize().width;
+        assertTrue(matchWidth >= nameWidth + scrollBarWidth,
+          "Room for the matched name (" + nameWidth + " pixels) and a vertical scrollbar (" + scrollBarWidth + "), got " + matchWidth);
+      });
+    }
+    finally
+    {
+      SwingUtilities.invokeAndWait(() -> dialog[0].dispose());
+    }
   }
 
   private static JScrollPane findScrollPane(Container container)

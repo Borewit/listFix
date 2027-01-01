@@ -173,6 +173,16 @@ public class ClosestMatchesTableTests
   }
 
   @Test
+  @DisplayName("has no empty column")
+  public void hasNoEmptyColumn()
+  {
+    JTable table = getTable(playlist.findClosestMatches(libraryFiles, null));
+
+    List<String> headers = IntStream.range(0, table.getColumnCount()).mapToObj(table::getColumnName).toList();
+    assertEquals(List.of("#", "Original Name", "Preview", "Use", "Matched Name"), headers);
+  }
+
+  @Test
   @DisplayName("keeps the row highlighted after choosing another match")
   public void keepsRowHighlightedAfterChoosingMatch()
   {
