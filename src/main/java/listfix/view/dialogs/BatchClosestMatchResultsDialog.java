@@ -4,7 +4,6 @@ import listfix.model.BatchMatchItem;
 import listfix.view.controls.ClosestMatchesSearchScrollableResultsPanel;
 
 import javax.swing.*;
-import javax.swing.table.TableCellEditor;
 import java.awt.*;
 import java.util.List;
 
@@ -21,19 +20,12 @@ public class BatchClosestMatchResultsDialog extends JDialog
     this._items = items;
     initComponents();
 
-    // get screenwidth using workaround for vmware/linux bug
-    int screenWidth;
-    DisplayMode dmode = getGraphicsConfiguration().getDevice().getDisplayMode();
-    if (dmode != null)
-    {
-      screenWidth = dmode.getWidth();
-    }
-    else
-    {
-      screenWidth = getGraphicsConfiguration().getBounds().width;
-    }
-    int newWidth = _pnlResults.getTableWidth() + getWidth() - _pnlResults.getWidth() + 2;
-    setSize(Math.min(newWidth, screenWidth - 50), getHeight());
+    // Wide enough to show every column, but not wider than the screen without its taskbar
+    GraphicsConfiguration screen = getGraphicsConfiguration();
+    Insets screenInsets = Toolkit.getDefaultToolkit().getScreenInsets(screen);
+    int screenWidth = screen.getBounds().width - screenInsets.left - screenInsets.right;
+    int newWidth = _pnlResults.getTableWidth() + getWidth() - _pnlResults.getWidth();
+    setSize(Math.min(newWidth, screenWidth), getHeight());
   }
 
 
@@ -86,11 +78,7 @@ public class BatchClosestMatchResultsDialog extends JDialog
   private void onBtnOkActionPerformed()
   {
     _isAccepted = true;
-    if (_pnlResults.getSelectedRow() > -1 && _pnlResults.getSelectedColumn() == 3)
-    {
-      TableCellEditor cellEditor = _pnlResults.getCellEditor(_pnlResults.getSelectedRow(), _pnlResults.getSelectedColumn());
-      cellEditor.stopCellEditing();
-    }
+    _pnlResults.stopEditing();
     setVisible(false);
   }
 

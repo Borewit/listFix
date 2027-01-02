@@ -18,16 +18,22 @@ import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.EventObject;
 import java.util.List;
+import java.util.function.ToIntFunction;
 
 public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
 {
   private List<BatchMatchItem> _items;
   private static final Logger _logger = LogManager.getLogger(ClosestMatchesSearchScrollableResultsPanel.class);
-  private int _width;
   private JPopupMenu _playlistEntryRightClickMenu;
   private JScrollPane _uiScrollPane;
   private ZebraJTable _uiTable;
   private BatchMatchItem contextMatchItem = null;
+  private static final String NO_MATCH = "< skip >";
+  static final int COLUMN_NUMBER = 0;
+  static final int COLUMN_ORIGINAL_NAME = 1;
+  static final int COLUMN_PLAY = 2;
+  static final int COLUMN_USE = 3;
+  static final int COLUMN_MATCH = 4;
 
   public ClosestMatchesSearchScrollableResultsPanel()
   {
@@ -47,29 +53,38 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
   private void initialize()
   {
     TableColumnModel cm = _uiTable.getColumnModel();
-    cm.getColumn(2).setCellRenderer(new ButtonRenderer());
-    cm.getColumn(2).setCellEditor(new ButtonEditor(_uiTable));
-    cm.getColumn(3).setCellEditor(new MatchEditor());
+    cm.getColumn(COLUMN_PLAY).setCellRenderer(new ButtonRenderer());
+    cm.getColumn(COLUMN_PLAY).setCellEditor(new ButtonEditor(_uiTable));
+    cm.getColumn(COLUMN_MATCH).setCellEditor(new MatchEditor());
 
-    int cwidth = 0;
-    cm.getColumn(4).setMinWidth(0);
-    _uiTable.initFillColumnForScrollPane(_uiScrollPane);
-    cwidth += _uiTable.autoResizeColumn(1);
-    cwidth += cm.getColumn(2).getWidth();
-    cwidth += _uiTable.autoResizeColumn(3, false, 350);
-    _uiTable.setFillerColumnWidth(_uiScrollPane);
+    _uiTable.autoResizeColumn(COLUMN_ORIGINAL_NAME);
+    _uiTable.autoResizeColumn(COLUMN_PLAY);
+    _uiTable.autoResizeColumn(COLUMN_USE);
+    _uiTable.autoResizeColumn(COLUMN_MATCH, false, 350);
     TableCellRenderer renderer = _uiTable.getDefaultRenderer(Integer.class);
     Component comp = renderer.getTableCellRendererComponent(_uiTable, getWidestNumber(), false, false, 0, 0);
     int width = comp.getPreferredSize().width + 4;
-    TableColumn col = cm.getColumn(0);
+    TableColumn col = cm.getColumn(COLUMN_NUMBER);
     col.setMinWidth(width);
     col.setMaxWidth(width);
     col.setPreferredWidth(width);
-    cwidth += width + 20;
-    _uiTable.setCellSelectionEnabled(true);
-    _width = cwidth;
+    // Highlight the whole row, so the original name and its match are seen together
+    _uiTable.setRowSelectionAllowed(true);
+    _uiTable.setColumnSelectionAllowed(false);
     _uiTable.setShowHorizontalLines(false);
     _uiTable.setShowVerticalLines(false);
+
+    fitHeadings();
+    // Columns of numbers, buttons and checkboxes have no need to be resized, and should not hide their heading
+    fixWidth(cm.getColumn(COLUMN_NUMBER));
+    fixWidth(cm.getColumn(COLUMN_PLAY));
+    fixWidth(cm.getColumn(COLUMN_USE));
+    // Start with the same width for both names, which share the room left when the dialog is resized
+    TableColumn originalName = cm.getColumn(COLUMN_ORIGINAL_NAME);
+    TableColumn matchedName = cm.getColumn(COLUMN_MATCH);
+    int nameWidth = Math.max(originalName.getPreferredWidth(), matchedName.getPreferredWidth());
+    originalName.setPreferredWidth(nameWidth);
+    matchedName.setPreferredWidth(nameWidth);
 
     // set sort to #
     ArrayList<RowSorter.SortKey> keys = new ArrayList<>();
@@ -82,16 +97,33 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
       @Override
       public void mousePressed(MouseEvent e)
       {
-        if (SwingUtilities.isRightMouseButton(e) && ClosestMatchesSearchScrollableResultsPanel.this._uiTable.getSelectedRows().length > 0)
+        if (SwingUtilities.isRightMouseButton(e) && selectForContextMenu(e.getPoint()) != null)
         {
-          Point p = e.getPoint();
-          int rowNr = ClosestMatchesSearchScrollableResultsPanel.this._uiTable.rowAtPoint(e.getPoint());
-          ClosestMatchesSearchScrollableResultsPanel.this.contextMatchItem = rowNr == -1 ? null : getItemAtRow(rowNr);
-          _logger.debug(String.format("Selected row %d: %s", rowNr, ClosestMatchesSearchScrollableResultsPanel.this.contextMatchItem));
-          ClosestMatchesSearchScrollableResultsPanel.this._playlistEntryRightClickMenu.show(e.getComponent(), p.x, p.y);
+          ClosestMatchesSearchScrollableResultsPanel.this._playlistEntryRightClickMenu.show(e.getComponent(), e.getX(), e.getY());
         }
       }
     });
+  }
+
+  /**
+   * Selects the clicked row, as a right-click does not select it in Swing, so the menu applies to the row the user sees selected.
+   *
+   * @param point Point clicked in the table
+   * @return Item of the clicked row, or null if no row was clicked
+   */
+  BatchMatchItem selectForContextMenu(Point point)
+  {
+    int row = _uiTable.rowAtPoint(point);
+    int column = _uiTable.columnAtPoint(point);
+    if (row == -1)
+    {
+      this.contextMatchItem = null;
+      return null;
+    }
+    _uiTable.changeSelection(row, Math.max(column, 0), false, false);
+    this.contextMatchItem = getItemAtRow(row);
+    _logger.debug(String.format("Selected row %d: %s", row, this.contextMatchItem));
+    return this.contextMatchItem;
   }
 
   /**
@@ -110,24 +142,65 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
     return (_items.stream().mapToInt(BatchMatchItem::getPlaylistNumber).max().orElse(0) + 1) * 10;
   }
 
-  public int getSelectedRow()
+  /**
+   * Keeps a change in a cell which is still being edited, like a match chosen in the list.
+   */
+  public void stopEditing()
   {
-    return _uiTable.getSelectedRow();
+    if (_uiTable.isEditing())
+    {
+      _uiTable.getCellEditor().stopCellEditing();
+    }
   }
 
-  public int getSelectedColumn()
-  {
-    return _uiTable.getSelectedColumn();
-  }
-
-  public TableCellEditor getCellEditor(int row, int column)
-  {
-    return _uiTable.getCellEditor(row, column);
-  }
-
+  /**
+   * @return Width the scroll pane needs to show every column without scrolling sideways, also when it scrolls down
+   */
   public int getTableWidth()
   {
-    return _width;
+    Insets insets = _uiScrollPane.getInsets();
+    return sumColumnWidths(TableColumn::getPreferredWidth) + insets.left + insets.right + _uiScrollPane.getVerticalScrollBar().getPreferredSize().width;
+  }
+
+  /**
+   * Make each column at least as wide as its heading, with room for the arrow shown when sorting on it, also when resizing it.
+   * Both depend on the font and theme.
+   */
+  private void fitHeadings()
+  {
+    Icon sortArrow = UIManager.getIcon("Table.ascendingSortIcon");
+    int sortArrowWidth = sortArrow == null ? 0 : sortArrow.getIconWidth() + 4; // 4: default gap between text and icon
+    TableColumnModel cm = _uiTable.getColumnModel();
+    for (int ix = 0; ix < cm.getColumnCount(); ix++)
+    {
+      TableColumn column = cm.getColumn(ix);
+      TableCellRenderer renderer = column.getHeaderRenderer() == null ? _uiTable.getTableHeader().getDefaultRenderer() : column.getHeaderRenderer();
+      Component heading = renderer.getTableCellRendererComponent(_uiTable, column.getHeaderValue(), false, false, -1, ix);
+      int width = heading.getPreferredSize().width + sortArrowWidth;
+      column.setMaxWidth(Math.max(column.getMaxWidth(), width));
+      column.setMinWidth(Math.max(column.getMinWidth(), width));
+      column.setPreferredWidth(Math.max(column.getPreferredWidth(), width));
+    }
+  }
+
+  private static void fixWidth(TableColumn column)
+  {
+    int width = column.getPreferredWidth();
+    column.setMaxWidth(Math.max(column.getMaxWidth(), width));
+    column.setMinWidth(width);
+    column.setMaxWidth(width);
+    column.setResizable(false);
+  }
+
+  private int sumColumnWidths(ToIntFunction<TableColumn> width)
+  {
+    int sum = 0;
+    TableColumnModel cm = _uiTable.getColumnModel();
+    for (int ix = 0; ix < cm.getColumnCount(); ix++)
+    {
+      sum += width.applyAsInt(cm.getColumn(ix));
+    }
+    return sum;
   }
 
   @Override
@@ -140,6 +213,16 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
   {
     return new ZebraJTable()
     {
+      /**
+       * Fill the width of the dialog, so dragging a column border takes room from the "Matched Name" column.
+       * Scroll sideways when the dialog is too narrow for the columns.
+       */
+      @Override
+      public boolean getScrollableTracksViewportWidth()
+      {
+        return getParent() instanceof JViewport viewport && viewport.getWidth() >= sumColumnWidths(TableColumn::getMinWidth);
+      }
+
       @Override
       public String getToolTipText(MouseEvent event)
       {
@@ -150,10 +233,10 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
         {
           int rowIx = convertRowIndexToModel(rawRowIx);
           int colIx = convertColumnIndexToModel(rawColIx);
-          if (rowIx >= 0 && rowIx < _items.size() && (colIx == 1 || colIx == 2 || colIx == 3))
+          if (rowIx >= 0 && rowIx < _items.size() && (colIx == COLUMN_ORIGINAL_NAME || colIx == COLUMN_PLAY || colIx == COLUMN_MATCH))
           {
             BatchMatchItem item = _items.get(rowIx);
-            if (colIx == 1)
+            if (colIx == COLUMN_ORIGINAL_NAME)
             {
               return item.getEntry().getTrackFolder();
             }
@@ -170,32 +253,6 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
         return super.getToolTipText(event);
       }
     };
-  }
-
-  public void setResults(List<BatchMatchItem> closestMatches)
-  {
-    _items = closestMatches;
-    initialize();
-    ((MatchTableModel) _uiTable.getModel()).fireTableDataChanged();
-    resizeAllColumns();
-  }
-
-  private void resizeAllColumns()
-  {
-    // resize columns to fit
-    _uiTable.autoResizeColumn(1);
-    _uiTable.autoResizeColumn(2);
-    _uiTable.autoResizeColumn(3);
-    TableColumnModel cm = _uiTable.getColumnModel();
-    TableCellRenderer renderer = _uiTable.getDefaultRenderer(Integer.class);
-    Component comp = renderer.getTableCellRendererComponent(_uiTable, getWidestNumber(), false, false, 0, 0);
-    int width = comp.getPreferredSize().width + 4;
-    TableColumn col = cm.getColumn(0);
-    col.setMinWidth(width);
-    col.setMaxWidth(width);
-    col.setPreferredWidth(width);
-
-    _uiTable.setFillerColumnWidth(_uiScrollPane);
   }
 
   private static final class ButtonRenderer implements TableCellRenderer
@@ -226,6 +283,10 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
     {
       BatchMatchItem item = getItemAtRow(table.getEditingRow());
       PotentialPlaylistEntryMatch match = item.getSelectedMatch();
+      if (match == null)
+      {
+        return; // Skipped
+      }
 
       try
       {
@@ -305,11 +366,12 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
       final BatchMatchItem item = _items.get(rowIndex);
       return switch (columnIndex)
         {
-          case 0 -> item.getPlaylistNumber();
-          case 1 -> item.getEntry().getTrackFileName();
-          case 2 -> "";
-          case 3 ->
-            item.getSelectedMatch() == null ? "< skip >" : item.getSelectedMatch().getTrack().getFileName().toString();
+          case COLUMN_NUMBER -> item.getPlaylistNumber();
+          case COLUMN_ORIGINAL_NAME -> item.getEntry().getTrackFileName();
+          case COLUMN_PLAY -> "";
+          case COLUMN_USE -> item.isAccepted();
+          case COLUMN_MATCH ->
+            item.getSelectedMatch() == null ? NO_MATCH : item.getSelectedMatch().getTrack().getFileName().toString();
           default -> null;
         };
     }
@@ -319,10 +381,11 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
     {
       return switch (column)
         {
-          case 0 -> "#";
-          case 1 -> "Original Name";
-          case 2 -> "Preview";
-          case 3 -> "Matched Name";
+          case COLUMN_NUMBER -> "#";
+          case COLUMN_ORIGINAL_NAME -> "Original Name";
+          case COLUMN_PLAY -> "Preview";
+          case COLUMN_USE -> "Use";
+          case COLUMN_MATCH -> "Matched Name";
           default -> null;
         };
     }
@@ -330,14 +393,29 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
     @Override
     public Class<?> getColumnClass(int columnIndex)
     {
-      return columnIndex == 0 ? Integer.class : Object.class;
+      return switch (columnIndex)
+        {
+          case COLUMN_NUMBER -> Integer.class;
+          case COLUMN_USE -> Boolean.class;
+          default -> Object.class;
+        };
+    }
+
+    @Override
+    public void setValueAt(Object value, int rowIndex, int columnIndex)
+    {
+      if (columnIndex == COLUMN_USE && rowIndex < _items.size())
+      {
+        _items.get(rowIndex).setAccepted((Boolean) value);
+        fireTableCellUpdated(rowIndex, columnIndex);
+      }
     }
 
     @Override
     public boolean isCellEditable(int rowIndex, int columnIndex)
     {
       //return super.isCellEditable(rowIndex, columnIndex);
-      return columnIndex == 2 || columnIndex == 3;
+      return columnIndex == COLUMN_PLAY || columnIndex == COLUMN_USE || columnIndex == COLUMN_MATCH;
     }
   }
 
@@ -353,6 +431,8 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
       this.combo.setRenderer(new MyComboBoxRenderer());
       this.combo.setMaximumRowCount(25);
       this.combo.setFocusable(false);
+      // Show the row again, highlighted, as soon as a match is chosen
+      this.combo.addActionListener(e -> stopCellEditing());
       this.combo.addMouseListener(new MouseAdapter()
       {
         @Override
@@ -443,7 +523,7 @@ public class ClosestMatchesSearchScrollableResultsPanel extends JPanel
 
     _uiTable.setAutoCreateRowSorter(true);
     _uiTable.setModel(new MatchTableModel());
-    _uiTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+    _uiTable.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
     _uiScrollPane.setViewportView(_uiTable);
 
     add(_uiScrollPane, BorderLayout.CENTER);

@@ -15,6 +15,7 @@ public class BatchMatchItem
   private final PlaylistEntry _entry;
   private final List<PotentialPlaylistEntryMatch> matches;
   private PotentialPlaylistEntryMatch selectedMatch;
+  private boolean accepted = true;
 
   /**
    * @param playlistIndex Position of the entry in its playlist, the first entry is 0
@@ -45,9 +46,12 @@ public class BatchMatchItem
     return this.matches;
   }
 
+  /**
+   * @return Index of the selected match, or -1 if the entry is skipped
+   */
   public int getSelectedIx()
   {
-    return this.matches.indexOf(this.selectedMatch);
+    return this.selectedMatch == null ? -1 : this.matches.indexOf(this.selectedMatch);
   }
 
   @Deprecated // Use setSelectedMatch()
@@ -64,5 +68,18 @@ public class BatchMatchItem
   public PotentialPlaylistEntryMatch getSelectedMatch()
   {
     return this.selectedMatch;
+  }
+
+  /**
+   * @return False if the user excluded this match, so the entry is kept as it is; the selected match is kept as well
+   */
+  public boolean isAccepted()
+  {
+    return this.accepted;
+  }
+
+  public void setAccepted(boolean accepted)
+  {
+    this.accepted = accepted;
   }
 }

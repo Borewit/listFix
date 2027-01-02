@@ -825,7 +825,7 @@ public class Playlist
     List<PlaylistEntry> fixed = new ArrayList<>();
     for (BatchMatchItem item : items)
     {
-      if (item.getSelectedIx() >= 0)
+      if (item.isAccepted() && item.getSelectedIx() >= 0)
       {
         final PlaylistEntry playlistEntry = item.getEntry();
         if (playlistEntry instanceof FilePlaylistEntry)
