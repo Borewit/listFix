@@ -80,11 +80,12 @@ public class BatchClosestMatchResultsDialogTests
   private BatchClosestMatchResultsDialog openDialog() throws Exception
   {
     Path playlistPath = tempDir.resolve("test.m3u8");
-    Files.write(playlistPath, List.of("Some Artist - A Rather Long Song Title (Live at Somewhere) 1999.mp3"));
+    // Short names, so the dialog fits on the small screen of a build server, and is not limited to its width
+    Files.write(playlistPath, List.of("Artist - Song Title (Live).mp3"));
     Playlist playlist = Playlist.load(playlistPath, null, PlaylistClosestMatchTests.playlistOptions);
     Path library = tempDir.resolve("library");
     List<BatchMatchItem> items = playlist.findClosestMatches(List.of(
-      library.resolve("Some Artist - A Rather Long Song Title (Live at Somewhere, Remastered) 1999.flac").toString()), null);
+      library.resolve("Artist - Song Title (Live, Remastered).flac").toString()), null);
 
     BatchClosestMatchResultsDialog[] dialog = new BatchClosestMatchResultsDialog[1];
     SwingUtilities.invokeAndWait(() -> {
